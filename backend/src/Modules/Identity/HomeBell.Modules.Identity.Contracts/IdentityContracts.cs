@@ -70,6 +70,9 @@ public interface IDeviceTransfers
     /// <summary>Transfers of these users, newest first, within the optional time window.</summary>
     Task<IReadOnlyList<DeviceTransferInfo>> ForUsersAsync(IReadOnlyCollection<Guid>? userIds, DateTimeOffset? from, DateTimeOffset? to, bool suspiciousOnly, CancellationToken cancellationToken);
 
+    /// <summary>One page of <see cref="ForUsersAsync"/>, paged in the database (<paramref name="take"/> rows from <paramref name="skip"/>).</summary>
+    Task<IReadOnlyList<DeviceTransferInfo>> PageAsync(IReadOnlyCollection<Guid>? userIds, DateTimeOffset? from, DateTimeOffset? to, bool suspiciousOnly, int skip, int take, CancellationToken cancellationToken);
+
     Task<IReadOnlyDictionary<Guid, DeviceCooldownInfo>> CooldownsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken);
 
     /// <param name="schoolTenantId">Granting school; null for platform support (no per-term limit).</param>

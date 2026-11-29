@@ -88,6 +88,9 @@ public sealed class DeviceTransferService(
             var (nextAllowed, open) = await CooldownStateAsync(db, user.Id, now, t);
             if (nextAllowed is { } until && open is null)
             {
+                // Deliberate: this throw rolls back ConsumeAsync, so the token stays usable. It is bound to this install,
+                // lives 5 minutes and succeeds once; a refusal changes nothing. The guardian can retry after the school or
+                // support grants an override without a new SMS OTP. The denial audit is written on its own connection.
                 await audit.WriteImmediatelyAsync(new AuditEntry(AuditAction.DeviceTransferDenied, AuditOutcome.Denied, "user", user.Id.ToString(), "cooldown",
                     new Dictionary<string, object?> { ["cooldownEndsAt"] = until }, ActorIdOverride: user.Id, ActorDisplayOverride: user.FullName), t);
                 throw Problem.Of(ErrorCodes.DeviceTransferCooldown, meta: new Dictionary<string, object?> { ["cooldownEndsAt"] = until });
@@ -224,9 +227,16 @@ public sealed class DeviceTransferService(
 }
 
 /// <summary>Reads and grants for the school and platform device views.</summary>
-internal sealed class DeviceTransfers(IdentityDbContext db, ICurrentActor actor, IAuditWriter audit, IClock clock) : IDeviceTransfers
+internal sealed class DeviceTransfers(IdentityDbContext db, ICurrentActor actor, IAuditWriter audit, IUnitOfWork uow, IClock clock) : IDeviceTransfers
 {
-    public async Task<IReadOnlyList<DeviceTransferInfo>> ForUsersAsync(IReadOnlyCollection<Guid>? userIds, DateTimeOffset? from, DateTimeOffset? to, bool suspiciousOnly, CancellationToken cancellationToken)
+    /// <summary>Cap for unpaged reads (CSV export, one account's history).</summary>
+    private const int MaxRows = 5000;
+
+    public Task<IReadOnlyList<DeviceTransferInfo>> ForUsersAsync(IReadOnlyCollection<Guid>? userIds, DateTimeOffset? from, DateTimeOffset? to, bool suspiciousOnly, CancellationToken cancellationToken) =>
+        PageAsync(userIds, from, to, suspiciousOnly, 0, MaxRows, cancellationToken);
+
+    public async Task<IReadOnlyList<DeviceTransferInfo>> PageAsync(IReadOnlyCollection<Guid>? userIds, DateTimeOffset? from, DateTimeOffset? to, bool suspiciousOnly, int skip, int take,
+        CancellationToken cancellationToken)
     {
         var query = db.Transfers.AsNoTracking();
         if (userIds is not null)
@@ -249,7 +259,7 @@ internal sealed class DeviceTransfers(IdentityDbContext db, ICurrentActor actor,
             query = query.Where(x => x.OverrideId != null);
         }
 
-        var rows = await query.OrderByDescending(x => x.At).Take(5000).ToListAsync(cancellationToken);
+        var rows = await query.OrderByDescending(x => x.At).ThenByDescending(x => x.Id).Skip(Math.Max(0, skip)).Take(Math.Clamp(take, 1, MaxRows)).ToListAsync(cancellationToken);
         var deviceIds = rows.SelectMany(r => r.FromDeviceId is { } fd ? new[] { fd, r.ToDeviceId } : [r.ToDeviceId]).Distinct().ToList();
         var devices = await db.Devices.AsNoTracking().Where(d => deviceIds.Contains(d.Id)).ToDictionaryAsync(d => d.Id, cancellationToken);
         return rows.Where(r => devices.ContainsKey(r.ToDeviceId)).Select(r => new DeviceTransferInfo(r.Id, r.UserId,
@@ -282,26 +292,31 @@ internal sealed class DeviceTransfers(IdentityDbContext db, ICurrentActor actor,
             throw Problem.NotFound();
         }
 
-        int? remaining = null;
-        if (schoolTenantId is { } tid)
+        return await uow.ExecuteAsync(async t =>
         {
-            var existing = await db.CooldownOverrides.Where(o => o.UserId == userId && o.TenantId == tid).ToListAsync(cancellationToken);
-            remaining = Remaining(existing, tid, termStart);
-            if (remaining <= 0)
+            // One grant at a time per account: the per-term limit is count-then-insert, so concurrent grants wait here.
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({"cooldown-override:" + userId}, 0))", t);
+            int? remaining = null;
+            if (schoolTenantId is { } tid)
             {
-                throw Problem.Of(ErrorCodes.CooldownOverrideLimitReached);
+                var existing = await db.CooldownOverrides.Where(o => o.UserId == userId && o.TenantId == tid).ToListAsync(t);
+                remaining = Remaining(existing, tid, termStart);
+                if (remaining <= 0)
+                {
+                    throw Problem.Of(ErrorCodes.CooldownOverrideLimitReached);
+                }
+
+                remaining--;
             }
 
-            remaining--;
-        }
-
-        var type = actor.SessionKind == SessionKind.Platform ? AuditActorType.Support : AuditActorType.User;
-        var o = new CooldownOverride(Guid.CreateVersion7(), userId, schoolTenantId, reasonCode, note.Trim(), type, actor.Id, actor.DisplayName, clock.UtcNow);
-        db.CooldownOverrides.Add(o);
-        audit.Write(new AuditEntry(AuditAction.DeviceCooldownOverridden, AuditOutcome.Success, "user", userId.ToString(), reasonCode,
-            new Dictionary<string, object?> { ["overrideId"] = o.Id, ["expiresAt"] = o.ExpiresAt }, TenantId: schoolTenantId));
-        await db.SaveChangesAsync(cancellationToken);
-        return ToInfo(o, remaining);
+            var type = actor.SessionKind == SessionKind.Platform ? AuditActorType.Support : AuditActorType.User;
+            var o = new CooldownOverride(Guid.CreateVersion7(), userId, schoolTenantId, reasonCode, note.Trim(), type, actor.Id, actor.DisplayName, clock.UtcNow);
+            db.CooldownOverrides.Add(o);
+            audit.Write(new AuditEntry(AuditAction.DeviceCooldownOverridden, AuditOutcome.Success, "user", userId.ToString(), reasonCode,
+                new Dictionary<string, object?> { ["overrideId"] = o.Id, ["expiresAt"] = o.ExpiresAt }, TenantId: schoolTenantId));
+            await db.SaveChangesAsync(t);
+            return ToInfo(o, remaining);
+        }, cancellationToken);
     }
 
     public async Task<int> RemainingSchoolOverridesAsync(Guid userId, Guid schoolTenantId, DateOnly? termStart, CancellationToken cancellationToken) =>
@@ -342,13 +357,13 @@ internal static class DeviceTransferEndpoints
                 users = (await roster.ListAsync(tid, null, ct)).Select(g => g.UserId).Distinct().ToList();
             }
 
-            var rows = await transfers.ForUsersAsync(users,
-                from is { } f ? new DateTimeOffset(f.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) : null,
-                to is { } t ? new DateTimeOffset(t.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero) : null,
-                suspiciousOnly ?? false, ct);
             var take = Paging.Limit(limit);
             var skip = Paging.Offset(cursor);
-            var page = rows.Skip(skip).Take(take).ToList();
+            var rows = await transfers.PageAsync(users,
+                from is { } f ? new DateTimeOffset(f.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) : null,
+                to is { } t ? new DateTimeOffset(t.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero) : null,
+                suspiciousOnly ?? false, skip, take + 1, ct);
+            var page = rows.Take(take).ToList();
             var ids = page.Select(r => r.UserId).Distinct().ToList();
             var accounts = await db.Users.AsNoTracking().Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, ct);
             var memberships = new Dictionary<Guid, IReadOnlyList<GuardianProfileInfo>>();
@@ -366,7 +381,7 @@ internal static class DeviceTransferEndpoints
                     memberships[r.UserId].Select(p => p.TenantId).Distinct().Where(names.ContainsKey)
                         .Select(x => new PlatformTransferTenantDto(x, names[x].Name)).ToList());
             }).ToList();
-            return new Page<PlatformDeviceTransferDto>(items, Paging.Next(skip, take, rows.Count - skip), take);
+            return new Page<PlatformDeviceTransferDto>(items, Paging.Next(skip, take, rows.Count), take);
         }).RequirePlatformPermission(P.PlatformTenantsRead);
 
         platform.MapPost("/accounts/{userId:guid}/cooldown-overrides", async (Guid userId, CooldownOverrideRequestDto body, IDeviceTransfers transfers, CancellationToken ct) =>

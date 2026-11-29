@@ -133,11 +133,12 @@ internal static class ReportEndpoints
 
             // Transfers are account-wide (one device per user); a school sees its own guardians' transfers.
             var guardians = (await roster.ListAsync(tenantId, null, ct)).GroupBy(g => g.UserId).ToDictionary(g => g.Key, g => g.First());
-            var rows = (await transfers.ForUsersAsync(guardians.Keys.ToList(), TenantTime.ToInstant(tz, start, TimeOnly.MinValue), TenantTime.ToInstant(tz, end.AddDays(1), TimeOnly.MinValue).AddTicks(-1), suspiciousOnly ?? false, ct))
-                .Select(t => new DeviceTransferReportRowDto(guardians[t.UserId].GuardianId, guardians[t.UserId].FullName, TransferRecordDto.From(t)))
-                .ToList();
+            var (fromAt, toAt) = (TenantTime.ToInstant(tz, start, TimeOnly.MinValue), TenantTime.ToInstant(tz, end.AddDays(1), TimeOnly.MinValue).AddTicks(-1));
+            DeviceTransferReportRowDto Row(DeviceTransferInfo t) => new(guardians[t.UserId].GuardianId, guardians[t.UserId].FullName, TransferRecordDto.From(t));
             if (csv)
             {
+                // The export is the whole window (capped at 5000 rows).
+                var rows = (await transfers.ForUsersAsync(guardians.Keys.ToList(), fromAt, toAt, suspiciousOnly ?? false, ct)).Select(Row).ToList();
                 return Csv("device-transfers.csv", ["guardianName", "at", "fromDevice", "toDevice", "viaOverride", "suspicious"],
                     rows.Select(x => new object?[]
                     {
@@ -150,7 +151,8 @@ internal static class ReportEndpoints
 
             var take = Paging.Limit(limit);
             var skip = Paging.Offset(cursor);
-            return Results.Json(new Page<DeviceTransferReportRowDto>(rows.Skip(skip).Take(take).ToList(), Paging.Next(skip, take, rows.Count - skip), take), JsonDefaults.Options);
+            var page = await transfers.PageAsync(guardians.Keys.ToList(), fromAt, toAt, suspiciousOnly ?? false, skip, take + 1, ct);
+            return Results.Json(new Page<DeviceTransferReportRowDto>(page.Take(take).Select(Row).ToList(), Paging.Next(skip, take, page.Count), take), JsonDefaults.Options);
         }).RequireTenantPermission(P.SchoolReportsRead);
 
         r.MapGet("/usage", async (Guid tenantId, DateOnly? from, DateOnly? to, string? format,

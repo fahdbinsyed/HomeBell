@@ -110,6 +110,12 @@ public sealed class DeviceTransferTests(ApiFactory factory)
         Assert.Equal(2, all["items"].GetArrayLength());
         Assert.Equal("Dana Parent", all["items"][0].GetProperty("guardianName").GetString());
         Assert.Equal(1, (await admin.GetAsync(report, school.P("/reports/device-transfers?suspiciousOnly=true")))["items"].GetArrayLength());
+        var page1 = await admin.GetAsync(report, school.P("/reports/device-transfers?limit=1"));
+        Assert.Equal(1, page1["items"].GetArrayLength());
+        var page2 = await admin.GetAsync(report, school.P($"/reports/device-transfers?limit=1&cursor={page1["nextCursor"].GetString()}"));
+        Assert.Equal(1, page2["items"].GetArrayLength());
+        Assert.Equal(JsonValueKind.Null, page2["nextCursor"].ValueKind);
+        Assert.NotEqual(page1["items"][0].GetProperty("transfer").GetProperty("id").GetGuid(), page2["items"][0].GetProperty("transfer").GetProperty("id").GetGuid());
         using var http = factory.CreateClient();
         http.DefaultRequestHeaders.Authorization = new("Bearer", admin.BearerToken);
         using var csv = await http.GetAsync(school.P("/reports/device-transfers?format=csv"));
@@ -131,10 +137,30 @@ public sealed class DeviceTransferTests(ApiFactory factory)
         var row = Assert.Single(list["items"].EnumerateArray());
         Assert.Equal(school.TenantId, Assert.Single(row.GetProperty("tenants").EnumerateArray()).GetProperty("tenantId").GetGuid());
         var userId = row.GetProperty("userId").GetGuid();
+
+        // Platform paging is done in the database: two transfers, one per page.
+        var p1 = await platform.GetAsync("/v1/platform/device-transfers", $"/v1/platform/device-transfers?tenantId={school.TenantId}&limit=1");
+        Assert.Equal(1, p1["items"].GetArrayLength());
+        var p2 = await platform.GetAsync("/v1/platform/device-transfers", $"/v1/platform/device-transfers?tenantId={school.TenantId}&limit=1&cursor={p1["nextCursor"].GetString()}");
+        Assert.Equal(1, p2["items"].GetArrayLength());
+        Assert.Equal(JsonValueKind.Null, p2["nextCursor"].ValueKind);
         var support = await platform.PostAsync("/v1/platform/accounts/{userId}/cooldown-overrides", new { reasonCode = "lost_device", note = "Ticket 42" },
             $"/v1/platform/accounts/{userId}/cooldown-overrides");
         Assert.Equal(201, support.Status);
         Assert.Equal("support", support["grantedBy"].GetProperty("type").GetString());
+    }
+
+    [Fact]
+    public async Task Concurrent_school_overrides_never_exceed_the_term_limit()
+    {
+        var school = await SchoolTestData.NewSchoolAsync(factory);
+        using var admin = school.Admin;
+        var guardianId = await TestData.PendingGuardianAsync(factory, school.TenantId, TestData.NewPhone(), "Race Parent");
+        var path = school.P($"/guardians/{guardianId}/cooldown-overrides");
+        var results = await Task.WhenAll(Enumerable.Range(0, 5).Select(i =>
+            admin.PostAsync("/v1/t/{tenantId}/guardians/{guardianId}/cooldown-overrides", new { reasonCode = "lost_device", note = $"Race {i}" }, path)));
+        Assert.Equal(2, results.Count(r => r.Status == 201));
+        Assert.All(results.Where(r => r.Status != 201), r => Assert.Equal("COOLDOWN_OVERRIDE_LIMIT_REACHED", r.Code));
     }
 
     [Fact]

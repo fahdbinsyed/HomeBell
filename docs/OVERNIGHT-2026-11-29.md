@@ -92,12 +92,17 @@ slices if you are happy with them.
     CSV). The school guardian views now show real transfers, overrides and the next allowed transfer.
   - Migration `DeviceTransfers` (identity: `device_transfer`, `cooldown_override`, `consumed_token`).
   - Tests: `DeviceTransferTests` (2 new). Full backend run 93/93.
-  - Known gaps (not blocking):
+  - Gaps, closed later the same day:
     - A conflict token refused by the cooldown stays usable until its 5 minutes end, because the
-      refusal rolls back the nonce.
-    - The school override limit is count-then-insert, so two grants at the same moment could both
-      pass.
-    - The platform transfer list loads up to 5000 rows and pages them in memory.
+      refusal rolls back the nonce. Kept on purpose and commented in `TransferAsync`: the token is
+      bound to one install and succeeds once, and it lets the guardian retry after an override
+      without a new SMS OTP.
+    - The school override limit was count-then-insert. Grants for one account now run in a
+      transaction behind `pg_advisory_xact_lock`. Test: `Concurrent_school_overrides_never_exceed_the_term_limit`
+      (5 parallel grants, exactly 2 succeed; it fails with the lock removed).
+    - The platform transfer list and the school report (JSON) loaded up to 5000 rows and paged in
+      memory. They now page in the database (`IDeviceTransfers.PageAsync`, ordered by time then id).
+      The CSV export still returns the whole window, capped at 5000 rows. Full backend run 103/103.
 - **Phase 5, server side** (all 14 endpoints; the contract coverage backlog is now empty):
   - Slice 1–2: seats, invitations, redeem. `license_seat` and `guardian_invitation` (RLS). School
     grants, invite (code hashed, 3 days, deep link), lookup / OTP to the invited number / redeem,
