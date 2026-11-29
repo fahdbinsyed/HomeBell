@@ -419,7 +419,8 @@ internal static class TenantEndpoints
             return ToDto(o);
         }).RequirePlatformPermission(P.PlatformOverridesWrite);
 
-        g.MapGet("/{tenantId:guid}/usage", async (Guid tenantId, PlatformSupport s, EntitlementService entitlements, IGuardianStats guardians, IOtpUsage otp, CancellationToken ct) =>
+        g.MapGet("/{tenantId:guid}/usage", async (Guid tenantId, PlatformSupport s, EntitlementService entitlements, IGuardianStats guardians, IGuardianRoster roster, IOtpUsage otp,
+            CancellationToken ct) =>
         {
             await s.TenantAsync(tenantId, ct);
             var e = await entitlements.ResolveAsync(tenantId, ct);
@@ -433,7 +434,9 @@ internal static class TenantEndpoints
             return new TenantUsageDto(tenantId, s.Now, Counter(LimitKey.StudentsMax), Counter(LimitKey.StaffMax), Counter(LimitKey.DisplaysMax),
                 new GuardianUsageDto(g.PrimaryActive, g.PrimaryPending, g.AdditionalActive, g.Blocked, 0, 0),
                 new PickupUsageDto(0, 0, 0, 0), // pickups arrive in Phase 4
-                new OtpUsageDto(await otp.SentTodayAsync(ct), e.Limits.First(x => x.Key == LimitKey.OtpDailyBudget).Value),
+                // This school's guardians' phones, UTC day. Display only: otp.daily_budget is not enforced per school.
+                new OtpUsageDto(await otp.SentTodayAsync((await roster.ListAsync(tenantId, null, ct)).Select(r => r.UserId).ToList(), ct),
+                    e.Limits.First(x => x.Key == LimitKey.OtpDailyBudget).Value),
                 new TransferUsageDto(0, 0)); // device transfers arrive in Phase 6
         }).RequirePlatformPermission(P.PlatformTenantsRead);
 

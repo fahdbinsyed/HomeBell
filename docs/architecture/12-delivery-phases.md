@@ -181,7 +181,11 @@ in place.
   Firebase credentials. Notifications older than 30 minutes are not pushed.
 - OpenTelemetry: traces and metrics over OTLP (ASP.NET Core, HttpClient, Npgsql, runtime), on only when
   `Telemetry:OtlpEndpoint` or `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Dashboards and alerts are open.
-- Open: FCM sender and deep links on devices, release workflows, readiness checklist, OTP cost review.
+- Per-school OTP counts: platform tenant usage and the school usage report count sends to that
+  school's guardians' phones (a guardian in two schools counts in both). `otp.daily_budget` is shown,
+  not enforced per school.
+- Open: FCM sender and deep links on devices, release workflows, readiness checklist, per-school OTP
+  budget enforcement (product decision).
 
 ## Phase 8 — Future feature hooks
 

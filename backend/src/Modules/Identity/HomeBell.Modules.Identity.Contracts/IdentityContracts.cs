@@ -41,7 +41,17 @@ public interface ISessionIssuer
 
 public interface IOtpUsage
 {
+    /// <summary>OTP sends today (UTC day), whole deployment.</summary>
     Task<int> SentTodayAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// OTP sends today (UTC day) to the phones of these users (one school's guardians). A guardian in two
+    /// schools counts in both; sends to unknown numbers count in no school.
+    /// </summary>
+    Task<int> SentTodayAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken);
+
+    /// <summary>Times of OTP sends to these users' phones in [from, to), for per-day school reports.</summary>
+    Task<IReadOnlyList<DateTimeOffset>> SendTimesAsync(IReadOnlyCollection<Guid> userIds, DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken);
 }
 
 public sealed record UserInfo(Guid Id, string FullName, string? Email, bool MfaEnabled, DateTimeOffset? LastLoginAt);

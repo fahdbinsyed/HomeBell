@@ -30,7 +30,7 @@ public sealed partial class GuardianOtpService(
     IClock clock,
     IHostEnvironment env)
 {
-    private const string PhoneHashPurpose = "otp-phone";
+    internal const string PhoneHashPurpose = "otp-phone";
     private const string CodeHashPurpose = "otp-code";
     private static readonly string[] SendablePurposes = [OtpPurpose.Login, OtpPurpose.SuspiciousLogin, OtpPurpose.Recovery];
 

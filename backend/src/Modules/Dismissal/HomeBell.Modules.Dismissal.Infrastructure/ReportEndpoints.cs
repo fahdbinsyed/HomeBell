@@ -156,7 +156,8 @@ internal static class ReportEndpoints
         }).RequireTenantPermission(P.SchoolReportsRead);
 
         r.MapGet("/usage", async (Guid tenantId, DateOnly? from, DateOnly? to, string? format,
-            DismissalDbContext db, ITenantDirectory tenants, IClock clock, TenantAccessHolder access, IEntitlements entitlements, CancellationToken ct) =>
+            DismissalDbContext db, IGuardianRoster roster, IOtpUsage otp, ITenantDirectory tenants, IClock clock, TenantAccessHolder access, IEntitlements entitlements,
+            CancellationToken ct) =>
         {
             var csv = await CsvAsync(format, tenantId, access, entitlements, ct);
             var today = await QueueEndpoints.TodayAsync(tenants, tenantId, clock, ct);
@@ -177,15 +178,21 @@ internal static class ReportEndpoints
                     .Select(p => new { p.QueueDate, p.State, p.GuardianId })
                     .ToListAsync(ct))
                 .ToLookup(p => p.QueueDate);
+
+            // OTP sends to this school's guardians' phones, by school-local day. A guardian in two schools counts in both.
+            var tz = (await tenants.FindAsync(tenantId, ct))?.Timezone;
+            var userIds = (await roster.ListAsync(tenantId, null, ct)).Select(g => g.UserId).ToList();
+            var otpByDay = (await otp.SendTimesAsync(userIds, TenantTime.ToInstant(tz, start, TimeOnly.MinValue), TenantTime.ToInstant(tz, end.AddDays(1), TimeOnly.MinValue), ct))
+                .GroupBy(at => TenantTime.Local(tz, at).Date)
+                .ToDictionary(x => x.Key, x => x.Count());
             var days = new List<UsageDayDto>();
             for (var d = start; d <= end; d = d.AddDays(1))
             {
                 var ps = byDay[d].ToList();
-                // otpSent: OTP sends are per phone, not per school; counted when the SMS log records the tenant (Phase 7).
                 days.Add(new UsageDayDto(d, ps.Count,
                     ps.Count(p => p.State == PickupRequestState.Acknowledged),
                     ps.Count(p => p.State is PickupRequestState.Exception or PickupRequestState.Resolved),
-                    ps.Select(p => p.GuardianId).Distinct().Count(), 0));
+                    ps.Select(p => p.GuardianId).Distinct().Count(), otpByDay.GetValueOrDefault(d)));
             }
 
             if (csv)

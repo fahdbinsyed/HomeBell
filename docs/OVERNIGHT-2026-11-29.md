@@ -141,8 +141,16 @@ slices if you are happy with them.
 
 - **Phase 5**: Play Developer API verification, store accounts and products, sandbox purchases, price
   display, guardian-management screens on both apps.
-- **Phase 7, remaining**: FCM sender, dashboards and alerts, per-school OTP counts, production config,
-  release workflows, readiness checklist.
+- **Phase 7, remaining**: FCM sender, dashboards and alerts, production config, release workflows,
+  readiness checklist. Per-school OTP counts are done (see below); enforcing `otp.daily_budget` per
+  school is a product decision and stays open.
+- **Per-school OTP counts (done, later the same day)**: the platform tenant usage (`otp.sentToday`)
+  showed the deployment-wide count; the school usage report's `otpSent` was always 0. Both now count
+  sends to that school's guardians' phones (matched by the phone HMAC in the send log), the platform on
+  the UTC day and the school report by school-local day. A guardian in two schools counts in both;
+  sends to unknown numbers count in no school (the global daily breaker still guards those).
+  `otp.daily_budget` is shown, not enforced. Test: `OtpUsageTests`. Full backend run 104/104.
+  Still hard-coded to 0 in platform tenant usage: pickups, device transfers, seats available/assigned.
 - **Config to set per region** (no secrets in the repo):
   - `Billing:GooglePlay:{PackageName,PubSubAudience,PubSubServiceAccount}`
   - `Billing:AppStore:{BundleId,RootCertificateBase64}` (Apple Root CA - G3)

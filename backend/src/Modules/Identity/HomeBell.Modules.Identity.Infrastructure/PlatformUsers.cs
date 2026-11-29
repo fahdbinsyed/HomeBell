@@ -159,7 +159,7 @@ internal static class PlatformUserEndpoints
 }
 
 /// <summary>Support sessions and usage numbers for the Platform module.</summary>
-internal sealed class IdentitySessionIssuer(IdentityDbContext db, SessionService sessions) : ISessionIssuer, IOtpUsage
+internal sealed class IdentitySessionIssuer(IdentityDbContext db, SessionService sessions, IdentityCrypto crypto) : ISessionIssuer, IOtpUsage
 {
     public async Task<IssuedTokens> IssueSupportSessionAsync(Guid platformUserId, Guid tenantId, int minutes, CancellationToken cancellationToken)
     {
@@ -181,5 +181,25 @@ internal sealed class IdentitySessionIssuer(IdentityDbContext db, SessionService
     {
         var start = new DateTimeOffset(DateTime.UtcNow.Date, TimeSpan.Zero);
         return await db.OtpSends.CountAsync(s => s.At >= start, cancellationToken);
+    }
+
+    public async Task<int> SentTodayAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)
+    {
+        var start = new DateTimeOffset(DateTime.UtcNow.Date, TimeSpan.Zero);
+        return (await SendTimesAsync(userIds, start, start.AddDays(1), cancellationToken)).Count;
+    }
+
+    public async Task<IReadOnlyList<DateTimeOffset>> SendTimesAsync(IReadOnlyCollection<Guid> userIds, DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken)
+    {
+        if (userIds.Count == 0)
+        {
+            return [];
+        }
+
+        // The send log keeps only an HMAC of the phone, so hash the users' phones the same way.
+        var ids = userIds.Distinct().ToList();
+        var phones = await db.Users.AsNoTracking().Where(u => ids.Contains(u.Id) && u.Phone != null).Select(u => u.Phone!).Distinct().ToListAsync(cancellationToken);
+        var hashes = phones.Select(p => crypto.Hmac(GuardianOtpService.PhoneHashPurpose, p)).ToList();
+        return await db.OtpSends.AsNoTracking().Where(s => s.At >= from && s.At < to && hashes.Contains(s.PhoneHash)).Select(s => s.At).ToListAsync(cancellationToken);
     }
 }
