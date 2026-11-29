@@ -157,9 +157,25 @@ slices if you are happy with them.
   - `Billing:DisplayPriceMinor`
   - `Telemetry:{OtlpEndpoint,Region}`
   - `Notifications:Push:{WorkerEnabled,SweepSeconds,MaxAgeMinutes,BatchSize}`
+  - `ForwardedHeaders:{KnownProxies,KnownNetworks,ForwardLimit}`: the load balancer / ingress (and the
+    web BFF hosts) in front of the API. Without it every client shares the proxy's IP, so the auth
+    rate limit (20/min/IP) and the OTP per-IP limit (10/h) hit all users at once. The API logs a
+    warning at startup when it is empty outside Development.
   - Development uses the store simulator, so any purchase token grants a seat there. Never run a
     shared server as Development.
 - **Phase 8**: nothing beyond the hooks; the features themselves are later work.
+
+## Readiness review (2026-11-29, later)
+
+Bugs found and fixed (commit `d47e047` and the next one):
+
+- `GET /v1/t/{tenantId}/entitlements` needed `school.settings.read`, so dispatchers, front desk and
+  reporting staff got 403 and the school web app treated every feature as off for them. Now any school
+  role (queue read). Test in `SchoolTests`.
+- Platform tenant usage showed 0 for pickups, device transfers and seats; now counted. Tests in
+  `PickupTests`, `DeviceTransferTests`, `LicensingTests`.
+- Forwarded headers trusted only loopback proxies, so behind a load balancer all clients would share
+  one IP for rate limits and OTP per-IP limits. Now configurable per region (see the config list).
 
 ## Small things changed that you did not ask for
 

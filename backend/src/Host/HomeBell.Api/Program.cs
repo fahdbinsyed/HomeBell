@@ -30,7 +30,24 @@ builder.Services.AddRateLimiter(o =>
     o.OnRejected = (ctx, ct) => new ValueTask(ProblemWriter.WriteAsync(ctx.HttpContext, ErrorCodes.RateLimited,
         meta: new Dictionary<string, object?> { ["retryAfterSeconds"] = 60 }));
 });
-builder.Services.Configure<ForwardedHeadersOptions>(o => o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto);
+// Rate limits and OTP per-IP limits key on the client IP. Behind a load balancer or the web BFF the API
+// must trust that hop's X-Forwarded-For, or every request looks like it comes from the proxy.
+var trustedProxies = config.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? [];
+var trustedNetworks = config.GetSection("ForwardedHeaders:KnownNetworks").Get<string[]>() ?? [];
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    o.ForwardLimit = config.GetValue("ForwardedHeaders:ForwardLimit", 1);
+    foreach (var ip in trustedProxies)
+    {
+        o.KnownProxies.Add(System.Net.IPAddress.Parse(ip));
+    }
+
+    foreach (var cidr in trustedNetworks)
+    {
+        o.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(cidr));
+    }
+});
 builder.Services.AddModules(config, Modules.All);
 builder.Services.AddScoped<DevSeeder>();
 
@@ -67,6 +84,12 @@ if (config.GetValue("Database:MigrateOnStartup", app.Environment.IsDevelopment()
     {
         return;
     }
+}
+
+if (!app.Environment.IsDevelopment() && !app.Environment.IsEnvironment("Testing") && trustedProxies.Length == 0 && trustedNetworks.Length == 0)
+{
+    LogHelper.WriteLine(AppLogLevel.Warning, Guid.CreateVersion7(),
+        "ForwardedHeaders:KnownProxies/KnownNetworks are empty: behind a proxy every client shares the proxy IP for rate limits");
 }
 
 LogHelper.WriteLine(AppLogLevel.Info, Guid.CreateVersion7(), $"HomeBell API starting ({app.Environment.EnvironmentName})");
