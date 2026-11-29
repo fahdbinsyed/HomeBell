@@ -420,7 +420,7 @@ internal static class TenantEndpoints
         }).RequirePlatformPermission(P.PlatformOverridesWrite);
 
         g.MapGet("/{tenantId:guid}/usage", async (Guid tenantId, PlatformSupport s, EntitlementService entitlements, IGuardianStats guardians, IGuardianRoster roster, IOtpUsage otp,
-            CancellationToken ct) =>
+            HomeBell.Modules.Dismissal.Contracts.IPickupStats pickups, IDeviceTransfers transfers, CancellationToken ct) =>
         {
             await s.TenantAsync(tenantId, ct);
             var e = await entitlements.ResolveAsync(tenantId, ct);
@@ -431,13 +431,16 @@ internal static class TenantEndpoints
             }
 
             var g = await guardians.CountsAsync(tenantId, ct);
+            var userIds = (await roster.ListAsync(tenantId, null, ct)).Select(r => r.UserId).ToList();
+            var p = await pickups.UsageAsync(tenantId, ct);
+            var (moved, suspicious) = await transfers.CountAsync(userIds, s.Now.AddDays(-30), ct);
             return new TenantUsageDto(tenantId, s.Now, Counter(LimitKey.StudentsMax), Counter(LimitKey.StaffMax), Counter(LimitKey.DisplaysMax),
-                new GuardianUsageDto(g.PrimaryActive, g.PrimaryPending, g.AdditionalActive, g.Blocked, 0, 0),
-                new PickupUsageDto(0, 0, 0, 0), // pickups arrive in Phase 4
+                new GuardianUsageDto(g.PrimaryActive, g.PrimaryPending, g.AdditionalActive, g.Blocked, g.SeatsAvailable, g.SeatsAssigned),
+                new PickupUsageDto(p.Today, p.Last7Days, p.Last30Days, p.UnresolvedLast30Days),
                 // This school's guardians' phones, UTC day. Display only: otp.daily_budget is not enforced per school.
-                new OtpUsageDto(await otp.SentTodayAsync((await roster.ListAsync(tenantId, null, ct)).Select(r => r.UserId).ToList(), ct),
+                new OtpUsageDto(await otp.SentTodayAsync(userIds, ct),
                     e.Limits.First(x => x.Key == LimitKey.OtpDailyBudget).Value),
-                new TransferUsageDto(0, 0)); // device transfers arrive in Phase 6
+                new TransferUsageDto(moved, suspicious)); // account-wide transfers of this school's guardians
         }).RequirePlatformPermission(P.PlatformTenantsRead);
 
         g.MapGet("/{tenantId:guid}/notes", async (Guid tenantId, string? category, int? limit, string? cursor, PlatformSupport s, CancellationToken ct) =>

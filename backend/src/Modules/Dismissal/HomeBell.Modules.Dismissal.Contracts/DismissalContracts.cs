@@ -18,7 +18,12 @@ public sealed record PickupCounts(int Total, int Requested, int SentOut, int Ack
 public interface IPickupStats
 {
     Task<PickupCounts> CountsAsync(Guid tenantId, DateOnly queueDate, CancellationToken cancellationToken);
+
+    /// <summary>Platform usage: pickups by school-local queue day (today, last 7 and 30 days including today).</summary>
+    Task<PickupUsage> UsageAsync(Guid tenantId, CancellationToken cancellationToken);
 }
+
+public sealed record PickupUsage(int Today, int Last7Days, int Last30Days, int UnresolvedLast30Days);
 
 public sealed record DisplayCounts(int Online, int Total);
 

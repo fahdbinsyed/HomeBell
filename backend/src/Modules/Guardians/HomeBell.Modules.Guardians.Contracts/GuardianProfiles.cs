@@ -15,7 +15,7 @@ public interface IGuardianProfileDirectory
     Task<IReadOnlyList<GuardianProfileInfo>> ActivatePendingAsync(Guid userId, CancellationToken cancellationToken);
 }
 
-public sealed record GuardianCounts(int PrimaryActive, int PrimaryPending, int AdditionalActive, int Blocked, int Deactivated = 0)
+public sealed record GuardianCounts(int PrimaryActive, int PrimaryPending, int AdditionalActive, int Blocked, int Deactivated = 0, int SeatsAvailable = 0, int SeatsAssigned = 0)
 {
     public int Active => PrimaryActive + AdditionalActive;
 }

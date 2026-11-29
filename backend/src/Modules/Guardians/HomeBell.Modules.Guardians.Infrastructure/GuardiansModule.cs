@@ -168,7 +168,7 @@ internal sealed class GuardianRoster(GuardiansDbContext db, ITenantContext tenan
     }
 }
 
-internal sealed class GuardianStats(GuardiansDbContext db, ITenantContext tenant) : IGuardianStats
+internal sealed class GuardianStats(GuardiansDbContext db, ITenantContext tenant, IClock clock) : IGuardianStats
 {
     public async Task<GuardianCounts> CountsAsync(Guid tenantId, CancellationToken cancellationToken)
     {
@@ -178,12 +178,22 @@ internal sealed class GuardianStats(GuardiansDbContext db, ITenantContext tenant
             .Select(g => new { g.Key.Kind, g.Key.State, Count = g.Count() })
             .ToListAsync(cancellationToken);
         int Count(Func<string, string, bool> match) => rows.Where(r => match(r.Kind, r.State)).Sum(r => r.Count);
+
+        // Seats in the current term (a seat past its term end is expired, whatever its stored state).
+        var now = clock.UtcNow;
+        var seats = await db.Seats.AsNoTracking()
+            .Where(x => x.TermEndsAt > now && (x.State == LicenseSeatState.Available || x.State == LicenseSeatState.Assigned))
+            .GroupBy(x => x.State)
+            .Select(g => new { State = g.Key, Count = g.Count() })
+            .ToListAsync(cancellationToken);
         return new GuardianCounts(
             Count((k, s) => k == GuardianKind.Primary && s == GuardianState.Active),
             Count((k, s) => k == GuardianKind.Primary && s == GuardianState.PendingActivation),
             Count((k, s) => k == GuardianKind.Additional && s == GuardianState.Active),
             Count((_, s) => s == GuardianState.Blocked),
-            Count((_, s) => s == GuardianState.Deactivated));
+            Count((_, s) => s == GuardianState.Deactivated),
+            seats.Where(x => x.State == LicenseSeatState.Available).Sum(x => x.Count),
+            seats.Where(x => x.State == LicenseSeatState.Assigned).Sum(x => x.Count));
     }
 
     public async Task<IReadOnlyDictionary<Guid, int>> ActiveByTenantAsync(CancellationToken cancellationToken)

@@ -206,8 +206,25 @@ public sealed class DismissalDbContext(DbContextOptions<DismissalDbContext> opti
         await Sequences.AsNoTracking().Where(s => s.TenantId == tenantId && s.QueueDate == queueDate).Select(s => (long?)s.LastSeq).FirstOrDefaultAsync(ct) ?? 0;
 }
 
-internal sealed class PickupStats(DismissalDbContext db, ITenantContext tenant) : IPickupStats
+internal sealed class PickupStats(DismissalDbContext db, ITenantContext tenant, HomeBell.Modules.Platform.Contracts.ITenantDirectory tenants, IClock clock) : IPickupStats
 {
+    public async Task<PickupUsage> UsageAsync(Guid tenantId, CancellationToken cancellationToken)
+    {
+        var today = await QueueEndpoints.TodayAsync(tenants, tenantId, clock, cancellationToken);
+        var since = today.AddDays(-29);
+        using var _ = tenant.Scope(tenantId);
+        var rows = await db.Pickups.AsNoTracking().Where(p => p.QueueDate >= since && p.QueueDate <= today)
+            .GroupBy(p => new { p.QueueDate, p.State })
+            .Select(g => new { g.Key.QueueDate, g.Key.State, Count = g.Count() })
+            .ToListAsync(cancellationToken);
+        var week = today.AddDays(-6);
+        return new PickupUsage(
+            rows.Where(r => r.QueueDate == today).Sum(r => r.Count),
+            rows.Where(r => r.QueueDate >= week).Sum(r => r.Count),
+            rows.Sum(r => r.Count),
+            rows.Where(r => r.State == PickupRequestState.Exception).Sum(r => r.Count));
+    }
+
     public async Task<PickupCounts> CountsAsync(Guid tenantId, DateOnly queueDate, CancellationToken cancellationToken)
     {
         using var _ = tenant.Scope(tenantId);

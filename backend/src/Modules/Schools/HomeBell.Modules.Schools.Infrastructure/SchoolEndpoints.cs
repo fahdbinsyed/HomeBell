@@ -123,7 +123,7 @@ internal static partial class SchoolEndpoints
             return new EffectiveEntitlementsDto(e.TenantId, e.State, e.OperationalMode,
                 e.Features.Select(f => new EffectiveFeatureDto(f.Key, f.Enabled, f.Source, f.OverrideId, f.ExpiresAt)).ToList(),
                 e.Limits.Select(Limit).ToList(), e.ComputedAt);
-        }).RequireTenantPermission(P.SchoolSettingsRead);
+        }).RequireTenantPermission(P.SchoolQueueRead); // every school role: the web app gates features with it
 
         t.MapGet("/subscription", async (Guid tenantId, IEntitlements entitlements, ITenantPlans plans, IClock clock, CancellationToken ct) =>
         {

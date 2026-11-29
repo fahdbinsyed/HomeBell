@@ -80,6 +80,9 @@ public interface IDeviceTransfers
     /// <summary>Transfers of these users, newest first, within the optional time window.</summary>
     Task<IReadOnlyList<DeviceTransferInfo>> ForUsersAsync(IReadOnlyCollection<Guid>? userIds, DateTimeOffset? from, DateTimeOffset? to, bool suspiciousOnly, CancellationToken cancellationToken);
 
+    /// <summary>Transfers of these users since <paramref name="from"/>: all, and those made with an override (suspicious).</summary>
+    Task<(int Total, int Suspicious)> CountAsync(IReadOnlyCollection<Guid> userIds, DateTimeOffset from, CancellationToken cancellationToken);
+
     /// <summary>One page of <see cref="ForUsersAsync"/>, paged in the database (<paramref name="take"/> rows from <paramref name="skip"/>).</summary>
     Task<IReadOnlyList<DeviceTransferInfo>> PageAsync(IReadOnlyCollection<Guid>? userIds, DateTimeOffset? from, DateTimeOffset? to, bool suspiciousOnly, int skip, int take, CancellationToken cancellationToken);
 

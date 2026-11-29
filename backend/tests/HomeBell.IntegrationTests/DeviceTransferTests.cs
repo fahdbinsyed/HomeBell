@@ -144,6 +144,9 @@ public sealed class DeviceTransferTests(ApiFactory factory)
         var p2 = await platform.GetAsync("/v1/platform/device-transfers", $"/v1/platform/device-transfers?tenantId={school.TenantId}&limit=1&cursor={p1["nextCursor"].GetString()}");
         Assert.Equal(1, p2["items"].GetArrayLength());
         Assert.Equal(JsonValueKind.Null, p2["nextCursor"].ValueKind);
+        var tu = (await platform.GetAsync("/v1/platform/tenants/{tenantId}/usage", $"/v1/platform/tenants/{school.TenantId}/usage"))["deviceTransfers"];
+        Assert.Equal(2, tu.GetProperty("last30Days").GetInt32());
+        Assert.Equal(1, tu.GetProperty("suspiciousLast30Days").GetInt32());
         var support = await platform.PostAsync("/v1/platform/accounts/{userId}/cooldown-overrides", new { reasonCode = "lost_device", note = "Ticket 42" },
             $"/v1/platform/accounts/{userId}/cooldown-overrides");
         Assert.Equal(201, support.Status);

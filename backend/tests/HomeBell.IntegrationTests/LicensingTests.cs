@@ -144,6 +144,13 @@ public sealed class LicensingTests(ApiFactory factory)
         Assert.Equal(2, seats.Count);
         Assert.All(granted["items"].EnumerateArray(), x => Assert.Equal("school_grant", x.GetProperty("source").GetString()));
         Assert.Equal("available", (await SeatAsync(s, seats[0])).GetProperty("state").GetString());
+        var (platform, _) = await PlatformTestData.SuperAdminAsync(factory);
+        using (platform)
+        {
+            var gu = (await platform.GetAsync("/v1/platform/tenants/{tenantId}/usage", $"/v1/platform/tenants/{s.Value.TenantId}/usage"))["guardians"];
+            Assert.Equal(2, gu.GetProperty("seatsAvailable").GetInt32());
+            Assert.Equal(0, gu.GetProperty("seatsAssigned").GetInt32());
+        }
 
         // Invitation rules.
         var driverPhone = TestData.NewPhone();

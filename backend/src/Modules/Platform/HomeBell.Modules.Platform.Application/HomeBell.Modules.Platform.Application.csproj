@@ -6,5 +6,6 @@
     <ProjectReference Include="../../Schools/HomeBell.Modules.Schools.Contracts/HomeBell.Modules.Schools.Contracts.csproj" />
     <ProjectReference Include="../../Guardians/HomeBell.Modules.Guardians.Contracts/HomeBell.Modules.Guardians.Contracts.csproj" />
     <ProjectReference Include="../../Identity/HomeBell.Modules.Identity.Contracts/HomeBell.Modules.Identity.Contracts.csproj" />
+    <ProjectReference Include="../../Dismissal/HomeBell.Modules.Dismissal.Contracts/HomeBell.Modules.Dismissal.Contracts.csproj" />
   </ItemGroup>
 </Project>

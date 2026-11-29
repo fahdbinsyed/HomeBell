@@ -341,6 +341,17 @@ public sealed class PickupTests(ApiFactory factory)
         Assert.Equal(1, day.GetProperty("requests").GetInt32());
         Assert.Equal(1, day.GetProperty("activeGuardians").GetInt32());
 
+        // Platform usage counts the same pickup.
+        var (platform, _) = await PlatformTestData.SuperAdminAsync(factory);
+        using (platform)
+        {
+            var pu = (await platform.GetAsync("/v1/platform/tenants/{tenantId}/usage", $"/v1/platform/tenants/{s.School.TenantId}/usage"))["pickups"];
+            Assert.Equal(1, pu.GetProperty("today").GetInt32());
+            Assert.Equal(1, pu.GetProperty("last7Days").GetInt32());
+            Assert.Equal(1, pu.GetProperty("last30Days").GetInt32());
+            Assert.Equal(0, pu.GetProperty("unresolvedLast30Days").GetInt32());
+        }
+
         var badRange = await s.School.Admin.GetAsync("/v1/t/{tenantId}/reports/pickups", s.School.P("/reports/pickups?from=2026-02-01&to=2026-01-01"));
         Assert.Equal("VALIDATION_FAILED", badRange.Code);
 

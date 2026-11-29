@@ -235,6 +235,21 @@ internal sealed class DeviceTransfers(IdentityDbContext db, ICurrentActor actor,
     public Task<IReadOnlyList<DeviceTransferInfo>> ForUsersAsync(IReadOnlyCollection<Guid>? userIds, DateTimeOffset? from, DateTimeOffset? to, bool suspiciousOnly, CancellationToken cancellationToken) =>
         PageAsync(userIds, from, to, suspiciousOnly, 0, MaxRows, cancellationToken);
 
+    public async Task<(int Total, int Suspicious)> CountAsync(IReadOnlyCollection<Guid> userIds, DateTimeOffset from, CancellationToken cancellationToken)
+    {
+        if (userIds.Count == 0)
+        {
+            return (0, 0);
+        }
+
+        var ids = userIds.Distinct().ToList();
+        var rows = await db.Transfers.AsNoTracking().Where(x => ids.Contains(x.UserId) && x.At >= from)
+            .GroupBy(x => x.OverrideId != null)
+            .Select(g => new { Suspicious = g.Key, Count = g.Count() })
+            .ToListAsync(cancellationToken);
+        return (rows.Sum(r => r.Count), rows.Where(r => r.Suspicious).Sum(r => r.Count));
+    }
+
     public async Task<IReadOnlyList<DeviceTransferInfo>> PageAsync(IReadOnlyCollection<Guid>? userIds, DateTimeOffset? from, DateTimeOffset? to, bool suspiciousOnly, int skip, int take,
         CancellationToken cancellationToken)
     {
