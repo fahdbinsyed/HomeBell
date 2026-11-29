@@ -53,6 +53,9 @@ builder.Services.AddScoped<DevSeeder>();
 
 var app = builder.Build();
 
+// Fail at startup, not on the first sign-in, when Sms:Provider names a gateway that is not registered.
+_ = app.Services.GetRequiredService<HomeBell.Modules.Identity.Contracts.IOtpSender>();
+
 app.UseForwardedHeaders();
 app.UseSerilogRequestLogging();
 app.UseContractProblems();

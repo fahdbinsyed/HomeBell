@@ -75,10 +75,25 @@ lost on every restart, which is fine: the audit trail is the `audit.audit_log` t
 **Never run a shared server with `ASPNETCORE_ENVIRONMENT=Development`**: it uses a fixed OTP code, the
 store simulator and a local key ring. The image defaults to `Production`.
 
+### SMS
+
+`Sms__Provider` picks the region's gateway (an `ISmsGateway` with that name). Empty: OTP sends fail with
+`OTP_TEMPORARILY_UNAVAILABLE`. An unknown name stops the API at startup.
+
+| Setting                                           | Notes                                                                                                                                                                                                                         |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Sms__Provider`                                   | KSA: `stc`, India: `jio` (once those adapters exist)                                                                                                                                                                          |
+| `Sms__SenderId`                                   | Registered sender name (KSA) / DLT header (India)                                                                                                                                                                             |
+| `Sms__Templates__<purpose>__Text`, `__TemplateId` | `{code}` is the OTP, `{school}` the school name. India needs the exact DLT-approved text and its template ID. Purposes: `default`, `welcome`, `login`, `invitation_redeem`, `device_transfer`, `suspicious_login`, `recovery` |
+| `Sms__MaxAttempts`, `Sms__AttemptTimeoutSeconds`  | Defaults 2 and 8. Only timeouts, provider 5xx and throttling are retried                                                                                                                                                      |
+
+A failed send still counts toward the guardian's limit of 3 codes per 15 minutes (the challenge is saved
+before the SMS goes out).
+
 ### Not available yet
 
-- **SMS delivery**: no STC or Jio sender exists. Until one does, OTP sends return
-  `OTP_TEMPORARILY_UNAVAILABLE` and guardians cannot sign in.
+- **SMS adapters**: the sending pipeline (templates, retries, masked logging) exists, but no STC or Jio
+  adapter does. Until one is added, guardians cannot sign in.
 - **Push**: only the logging sender exists (FCM needs the Firebase service account).
 
 ## Web app configuration

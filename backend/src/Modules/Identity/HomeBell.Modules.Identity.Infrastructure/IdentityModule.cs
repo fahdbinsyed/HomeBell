@@ -89,9 +89,21 @@ public sealed class IdentityModule : IModule
         services.AddScoped<ISessionIssuer>(sp => sp.GetRequiredService<IdentitySessionIssuer>());
         services.AddScoped<IOtpUsage>(sp => sp.GetRequiredService<IdentitySessionIssuer>());
         services.AddSingleton<IEmailSender, SmtpEmailSender>();
+        var sms = configuration.GetSection("Sms").Get<SmsOptions>() ?? new SmsOptions();
+        services.AddSingleton(sms);
         if (smtp.OtpDelivery == "smtp")
         {
             services.AddSingleton<IOtpSender, MailpitOtpSender>();
+        }
+        else if (!string.IsNullOrWhiteSpace(sms.Provider))
+        {
+            // The provider's adapter registers itself as an ISmsGateway; the name in Sms:Provider picks it.
+            services.AddSingleton<IOtpSender>(sp =>
+            {
+                var gateway = sp.GetServices<ISmsGateway>().FirstOrDefault(g => string.Equals(g.Name, sms.Provider, StringComparison.OrdinalIgnoreCase))
+                    ?? throw new InvalidOperationException($"Sms:Provider '{sms.Provider}' has no registered gateway.");
+                return new SmsOtpSender(gateway, sms);
+            });
         }
         else
         {
@@ -227,7 +239,7 @@ internal sealed class MailpitOtpSender(IEmailSender email) : IOtpSender
                 : $"HomeBell code: {code}. It expires in 5 minutes. Never share this code.", cancellationToken);
 }
 
-/// <summary>Until an SMS provider is chosen (Phase 3 decision), production OTP sends fail closed.</summary>
+/// <summary>No SMS provider configured (Sms:Provider empty): OTP sends fail closed.</summary>
 internal sealed class UnavailableOtpSender : IOtpSender
 {
     public Task SendAsync(string phoneE164, string code, string purpose, CancellationToken cancellationToken) =>
