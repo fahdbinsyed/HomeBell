@@ -69,6 +69,27 @@ app.Use(async (http, next) =>
 });
 
 app.MapGet("/health/live", () => Results.Ok(new { status = "live" }));
+// Readiness for the load balancer: the database (application role) and Redis answer. No details on failure.
+app.MapGet("/health/ready", async (HomeBellDataSources db, StackExchange.Redis.IConnectionMultiplexer redis, CancellationToken ct) =>
+{
+    try
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(3));
+        await using (var cmd = db.App.CreateCommand("SELECT 1"))
+        {
+            await cmd.ExecuteScalarAsync(timeout.Token);
+        }
+
+        await redis.GetDatabase().PingAsync().WaitAsync(timeout.Token);
+        return Results.Ok(new { status = "ready" });
+    }
+    catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+    {
+        LogHelper.WriteLine(AppLogLevel.Warning, Guid.CreateVersion7(), $"Readiness check failed: {ex.GetType().Name}");
+        return Results.Json(new { status = "unavailable" }, statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+});
 app.MapModules(Modules.All);
 
 if (config.GetValue("Database:MigrateOnStartup", app.Environment.IsDevelopment()) || args.Contains("--migrate"))

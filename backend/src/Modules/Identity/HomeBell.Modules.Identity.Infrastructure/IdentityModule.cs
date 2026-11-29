@@ -9,6 +9,7 @@ using HomeBell.Modules.Identity.Contracts;
 using HomeBell.Modules.Identity.Domain;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Routing;
@@ -16,6 +17,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 
 namespace HomeBell.Modules.Identity.Infrastructure;
 
@@ -35,6 +37,8 @@ public sealed class SmtpOptions
 /// <summary>Composition entry point of the Identity module.</summary>
 public sealed class IdentityModule : IModule
 {
+    private static bool IsBase64(string value) => Convert.TryFromBase64String(value, new byte[value.Length], out _);
+
     public string Name => "Identity";
 
     public string Schema => IdentityDbContext.SchemaName;
@@ -53,6 +57,19 @@ public sealed class IdentityModule : IModule
         services.AddSingleton<IKeyedHasher>(sp => sp.GetRequiredService<IdentityCrypto>());
         services.AddSingleton<IPasswordHasher<UserAccount>, PasswordHasher<UserAccount>>();
         services.AddDataProtection().SetApplicationName("HomeBell");
+        // Outside Development the key ring lives in Postgres (shared, survives deploys). Development keeps the local
+        // file-system ring so existing local TOTP enrolments keep working.
+        services.AddSingleton<IConfigureOptions<KeyManagementOptions>>(sp => new ConfigureOptions<KeyManagementOptions>(o =>
+        {
+            if (!sp.GetRequiredService<IHostEnvironment>().IsDevelopment())
+            {
+                o.XmlRepository = new DataProtectionKeyStore(sp.GetRequiredService<HomeBellDataSources>());
+            }
+        }));
+        if (!string.IsNullOrWhiteSpace(otp.HashKey) && !IsBase64(otp.HashKey))
+        {
+            throw new InvalidOperationException("Otp:HashKey must be base64 (e.g. `openssl rand -base64 32`).");
+        }
         services.AddScoped<SessionService>();
         services.AddScoped<MeBuilder>();
         services.AddScoped<StaffAuthService>();

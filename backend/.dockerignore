@@ -1,0 +1,9 @@
+# API image build context (backend/).
+**/bin
+**/obj
+**/Logs
+**/TestResults
+tests
+.vs
+**/*.user
+**/appsettings.*.local.json

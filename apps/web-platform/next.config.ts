@@ -1,6 +1,11 @@
+import path from 'node:path';
 import type { NextConfig } from 'next';
 
 const config: NextConfig = {
+  // Container images run `node server.js` from the standalone build; the root is the monorepo so shared
+  // workspace packages are traced too.
+  output: 'standalone',
+  outputFileTracingRoot: path.resolve(process.cwd(), '../..'), // next runs from apps/<app>
   reactStrictMode: true,
   // The floating Next.js dev badge covers the sidebar user and the display footer in demos.
   devIndicators: false,
