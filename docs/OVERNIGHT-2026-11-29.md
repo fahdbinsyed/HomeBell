@@ -132,7 +132,7 @@ slices if you are happy with them.
   - OpenTelemetry over OTLP (traces and metrics), off unless an endpoint is configured. Packages pinned
     at 1.20.x.
 - **Phase 8 hooks**: see `12-delivery-phases.md`. Migrations `FutureHooks` in dismissal, identity and
-  schools (new `schools.campus` with RLS). No endpoints. Contract 1.5.0 (additive) reserves `campusId`, `DeviceSummary.attestationStatus` and the `X-Device-Signature` header.
+  schools (new `schools.campus` with RLS). No endpoints. Contract 1.5.0 (additive) reserves `campusId`, `DeviceSummary.attestationStatus` and the `X-Device-Signature` header; 1.6.0 adds `DeviceInfo.publicKey`.
 - Final run: backend 100/100 (Release build, 0 warnings); `pnpm lint`, `typecheck`, `test` pass. `pnpm contracts:check` only fails
   because it diffs against HEAD and nothing is committed; regenerating changes no file.
 - Seen, not changed: the dispatcher role gets 403 on `/entitlements` (it was like this before).

@@ -2583,6 +2583,8 @@ export interface components {
       model: string;
       osVersion: string;
       platform: components['schemas']['DevicePlatform'];
+      /** @description Reserved (stronger device identity, 11-future-hooks): the install's Keystore / Secure Enclave public key, used later to check `X-Device-Signature`. Not sent in the MVP; the server ignores it. */
+      publicKey?: string | null;
     };
     DeviceLocation: {
       accuracyMeters: number;

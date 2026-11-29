@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: HomeBell API
-  version: 1.5.0
+  version: 1.6.0
   summary: Multi-tenant school pickup and dismissal platform.
   description: |
     HomeBell API v1 — the single source of truth for frontend and backend (ADR-0004).
@@ -5294,6 +5294,12 @@ components:
         appVersion:
           type: string
           maxLength: 50
+        publicKey:
+          type:
+            - string
+            - 'null'
+          maxLength: 1024
+          description: 'Reserved (stronger device identity, 11-future-hooks): the install''s Keystore / Secure Enclave public key, used later to check `X-Device-Signature`. Not sent in the MVP; the server ignores it.'
     OtpVerifyRequest:
       type: object
       required:

@@ -193,4 +193,5 @@ only unless structurally required. (iOS is no longer a Phase 8 item; it ships in
 `IAnnouncementSink` (Dismissal.Contracts, not called), stored `PickupRequest.verificationMethod`
 (always `none`), `DeviceRegistration.publicKey` / `attestationStatus` (null), `Campus` table with RLS
 and nullable `campusId` on student, pickup request and display. Contract 1.5.0 reserves `campusId`,
-`DeviceSummary.attestationStatus` and the `X-Device-Signature` header (optional, unused).
+`DeviceSummary.attestationStatus` and the `X-Device-Signature` header (optional, unused); 1.6.0 adds
+`DeviceInfo.publicKey` (sent at sign-in later; ignored now).

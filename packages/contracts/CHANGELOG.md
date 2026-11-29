@@ -3,6 +3,12 @@
 Versioning follows ADR-0004: additive changes bump the minor `info.version` within `/v1`; breaking
 changes need an ADR and a `/v2` path for the affected resources.
 
+## 1.6.0 — 2026-11-29 (additive)
+
+- Phase 8 reservation completed: `DeviceInfo.publicKey` (optional, nullable, max 1024), so a later app
+  can register its device key at sign-in. Not sent in the MVP and ignored by the server. With 1.5.0 this
+  covers every contract item in `docs/architecture/11-future-hooks.md`.
+
 ## 1.5.0 — 2026-11-29 (additive)
 
 - Phase 8 reservations (`docs/architecture/11-future-hooks.md`), all optional and unused in the MVP:
