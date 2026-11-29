@@ -18,6 +18,9 @@ Built by `.github/workflows/release.yml` on a `v*` tag (or by hand from the Acti
 Web images are per region because `NEXT_PUBLIC_*` values are compiled into the browser code. Set them as
 variables of the GitHub Environment `ksa` / `india` (see the comment at the top of `release.yml`).
 
+Tag only commits on `main` that passed CI: the release workflow builds images but runs no tests. If the
+GHCR packages are private, each host pulling them needs a token with `read:packages`.
+
 Local build: `docker build -f infra/docker/api.Dockerfile -t homebell-api backend` and
 `docker build -f infra/docker/web.Dockerfile --build-arg APP=web-school -t homebell-web-school .`
 
@@ -26,7 +29,8 @@ Local build: `docker build -f infra/docker/api.Dockerfile -t homebell-api backen
 1. **Migrate** with the new API image, once, before anything else:
    `docker run --rm <env> homebell-api:<version> --migrate`. It runs as the database owner role, applies
    every module's migrations, creates the application role if missing and refreshes its grants, then exits.
-   Migrations are additive; the old API keeps working against the new schema while it is replaced.
+   Rule: keep migrations additive (no dropped or renamed columns in the same release), so the old API keeps
+   working against the new schema while it is replaced.
 2. **API**: roll out the new image. The load balancer sends traffic only when `/health/ready` is 200
    (database and Redis reachable).
 3. **Web apps**: roll out the three web images.
@@ -42,6 +46,11 @@ Run **one API instance and one instance of each web app per region** for the pil
 
 Realtime (SignalR) already uses Redis as a backplane, and the Data Protection key ring is in PostgreSQL,
 so more API instances work otherwise.
+
+## Logs
+
+Containers log to stdout (Info and up); collect them there. The log files under `/tmp/homebell-logs` are
+lost on every restart, which is fine: the audit trail is the `audit.audit_log` table, not a file.
 
 ## API configuration (environment variables)
 
