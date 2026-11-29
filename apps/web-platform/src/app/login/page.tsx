@@ -116,6 +116,9 @@ export default function LoginPage() {
           >
             Continue
           </Button>
+          <a href="/forgot-password" className="text-center text-sm text-text-muted underline">
+            Forgot password?
+          </a>
         </form>
       )}
       {step.kind === 'mfa' && (

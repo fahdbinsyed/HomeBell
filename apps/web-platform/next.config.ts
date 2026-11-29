@@ -15,6 +15,11 @@ const config: NextConfig = {
     '@homebell/client-services',
   ],
   poweredByHeader: false,
+  // `/` redirects here rather than in a page that calls redirect(): React's dev performance tracks
+  // throw "cannot have a negative time stamp" for a page component whose render is cut short.
+  async redirects() {
+    return [{ source: '/', destination: '/tenants', permanent: false }];
+  },
   async headers() {
     return [
       {

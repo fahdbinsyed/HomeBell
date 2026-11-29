@@ -5,14 +5,16 @@
   "description": "Transport-agnostic client service interfaces (QueueFeed, PushService, OtpService, BillingService, SecureStore, DeviceIdentity, Clock). Mock and real implementations are selected by configuration.",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./signalr": "./src/signalr.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run"
   },
   "dependencies": {
-    "@homebell/contracts": "workspace:*"
+    "@homebell/contracts": "workspace:*",
+    "@microsoft/signalr": "10.0.11"
   },
   "devDependencies": {
     "@homebell/config": "workspace:*",
