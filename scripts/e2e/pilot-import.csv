@@ -1,0 +1,4 @@
+student_external_ref,student_first_name,student_last_name,class,section,guardian_full_name,guardian_phone,guardian_relationship
+AN-001,Omar,Haddad,Grade 1,1A,Sara Haddad,+966500000101,mother
+AN-002,Lina,Haddad,Grade 3,,Sara Haddad,+966500000101,mother
+AN-003,Yusuf,Qasim,Grade 1,1B,Khalid Qasim,+966500000102,father
