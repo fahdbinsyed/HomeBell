@@ -7,8 +7,13 @@ identity-verified physical handoff and does not process refunds.)
 
 ## Status
 
-**Phase 0 complete; Phase 1 built** (all apps on the mock API — see status table). See
+**Phases 1–8 built on the server side; the web apps run against the real API.** The guardian app still
+uses mocks for store purchases and push. See
 [docs/architecture/12-delivery-phases.md](docs/architecture/12-delivery-phases.md).
+
+New to the project? What is left before the pilots, and what each piece needs:
+[docs/runbooks/launch-checklist.md](docs/runbooks/launch-checklist.md). How to deploy:
+[docs/runbooks/deployment.md](docs/runbooks/deployment.md).
 
 ## Layout
 
