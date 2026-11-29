@@ -179,6 +179,20 @@ Bugs found and fixed (commit `d47e047` and the next one):
 - Forwarded headers trusted only loopback proxies, so behind a load balancer all clients would share
   one IP for rate limits and OTP per-IP limits. Now configurable per region (see the config list).
 
+## Deploy setup (2026-11-29, later)
+
+- **Fixed (would have locked out all staff on the first redeploy):** the Data Protection key ring was kept
+  inside the container. It now lives in `identity.data_protection_key` outside Development (never purge
+  it). Test: `DataProtectionKeyTests` (a fresh provider reads a secret the running API protected).
+- `/health/ready` (database + Redis), `Otp:HashKey` must be base64 (checked at startup), console log level
+  configurable (Info in containers).
+- Dockerfiles: `infra/docker/api.Dockerfile`, `infra/docker/web.Dockerfile` (Next.js standalone).
+  Release workflow `.github/workflows/release.yml` publishes to GHCR on a `v*` tag; web images per region.
+- Runbook: `docs/runbooks/deployment.md` (rollout order, settings, instance limits, backups).
+- Verified locally: the API image migrates, starts as Production, `/health/ready` is 200, a restart reuses
+  the stored key. The web-school image builds. Not verified: the release workflow on GitHub (needs the
+  `ksa` / `india` environments), the platform and display images, a real load balancer.
+
 ## Small things changed that you did not ask for
 
 - `StaffAuthTests`: the seeded admin's membership count is now "at least 2". `SchoolTests` invites that
