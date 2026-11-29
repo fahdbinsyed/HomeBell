@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: HomeBell API
-  version: 1.4.0
+  version: 1.5.0
   summary: Multi-tenant school pickup and dismissal platform.
   description: |
     HomeBell API v1 — the single source of truth for frontend and backend (ADR-0004).
@@ -2866,6 +2866,8 @@ paths:
             text/csv:
               schema:
                 type: string
+        '400':
+          $ref: './components/responses.yaml#/BadRequest'
         '403':
           $ref: './components/responses.yaml#/Forbidden'
         '404':
@@ -2896,6 +2898,8 @@ paths:
             text/csv:
               schema:
                 type: string
+        '400':
+          $ref: './components/responses.yaml#/BadRequest'
         '403':
           $ref: './components/responses.yaml#/Forbidden'
         '404':
@@ -2950,6 +2954,8 @@ paths:
             text/csv:
               schema:
                 type: string
+        '400':
+          $ref: './components/responses.yaml#/BadRequest'
         '403':
           $ref: './components/responses.yaml#/Forbidden'
         '404':

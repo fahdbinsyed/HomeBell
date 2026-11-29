@@ -3,6 +3,13 @@
 Versioning follows ADR-0004: additive changes bump the minor `info.version` within `/v1`; breaking
 changes need an ADR and a `/v2` path for the affected resources.
 
+## 1.5.0 — 2026-11-29 (additive)
+
+- Phase 8 reservations (`docs/architecture/11-future-hooks.md`), all optional and unused in the MVP:
+  `campusId` (nullable) on `QueueItem`, `Student` and `Display`; `attestationStatus` (nullable) on
+  `DeviceSummary`; header parameter component `DeviceSignature` (`X-Device-Signature`), referenced by no
+  operation yet.
+
 ## 1.4.0 — 2026-11-25 (additive)
 
 - `QueueSnapshot` (`GET /v1/t/{tenantId}/queue`) gains `sentOutStepEnabled`. The Live queue must hide the

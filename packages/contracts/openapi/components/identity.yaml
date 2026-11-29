@@ -468,6 +468,11 @@ DeviceSummary:
     lastSeenAt:
       type: [string, 'null']
       format: date-time
+    attestationStatus:
+      type: [string, 'null']
+      description: >-
+        Reserved (stronger device identity, 11-future-hooks): Play Integrity / App Attest result. Absent or
+        null in the MVP.
 DeviceConflictTokenRequest:
   type: object
   required: [conflictToken]
