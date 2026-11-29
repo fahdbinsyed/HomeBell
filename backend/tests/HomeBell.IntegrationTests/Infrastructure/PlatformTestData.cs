@@ -57,7 +57,7 @@ public static class PlatformTestData
         slug,
         countryCode = "US",
         region = "us-east",
-        timezone = "America/New_York",
+        timezone = Timezone,
         termStartDate = "2026-09-01",
         termEndDate = "2027-06-30",
         initialState,
@@ -66,6 +66,21 @@ public static class PlatformTestData
         primaryContact = new { fullName = "Pat Principal", email = $"principal@{slug}.test" },
         inviteSchoolAdmin = invite,
     };
+
+    /// <summary>
+    /// Timezone for test schools: the candidate where it is closest to midday right now. Tests open dismissal
+    /// 00:00–23:59, end the day at 23:59 and move the clock forward; a fixed zone made them fail near its local midnight.
+    /// </summary>
+    public static readonly string Timezone = MiddayTimezone(DateTimeOffset.UtcNow);
+
+    internal static string MiddayTimezone(DateTimeOffset utcNow)
+    {
+        string[] zones = ["America/Los_Angeles", "America/New_York", "Europe/London", "Asia/Riyadh", "Asia/Kolkata", "Asia/Tokyo", "Pacific/Auckland"];
+        return zones.MinBy(z => Math.Abs((LocalTime(utcNow, z) - TimeSpan.FromHours(12)).Ticks))!;
+    }
+
+    /// <summary>Local time of day in an IANA zone, resolved the way the API does (NodaTime TZDB).</summary>
+    internal static TimeSpan LocalTime(DateTimeOffset utcNow, string zone) => HomeBell.BuildingBlocks.Application.TenantTime.Local(zone, utcNow).Time.ToTimeSpan();
 
     public static string Slug() => $"t-{Guid.NewGuid():N}"[..20];
 }

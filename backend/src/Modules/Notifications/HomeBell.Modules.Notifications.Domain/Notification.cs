@@ -40,7 +40,12 @@ public sealed class Notification : Entity
 
     public DateTimeOffset? ReadAt { get; private set; }
 
+    /// <summary>When push delivery was attempted (the push outbox marker; null = not yet).</summary>
+    public DateTimeOffset? PushedAt { get; private set; }
+
     public void MarkRead(DateTimeOffset at) => ReadAt ??= at;
+
+    public void MarkPushed(DateTimeOffset at) => PushedAt ??= at;
 }
 
 /// <summary>Push registration of one app install (FCM for Android and iOS — delivery arrives in Phase 7).</summary>

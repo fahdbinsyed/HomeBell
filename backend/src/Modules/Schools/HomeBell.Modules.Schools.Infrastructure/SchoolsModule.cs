@@ -35,6 +35,7 @@ public sealed class SchoolsModule : IModule
         services.AddScoped<IStaffInvitationRedemption, StaffInvitationRedemption>();
         services.AddScoped<StudentViews>();
         services.AddScoped<ISchoolSettingsReader, SchoolSettingsReader>();
+        services.AddScoped<ISchoolClassDirectory, SchoolClassDirectory>();
         services.AddSingleton(configuration.GetSection("Schools").Get<SchoolsOptions>() ?? new SchoolsOptions());
     }
 
@@ -62,6 +63,8 @@ public sealed class SchoolsDbContext(DbContextOptions<SchoolsDbContext> options,
     public DbSet<Section> Sections => Set<Section>();
 
     public DbSet<Student> Students => Set<Student>();
+
+    public DbSet<Campus> Campuses => Set<Campus>();
 
     public DbSet<TenantSettingsRecord> Settings => Set<TenantSettingsRecord>();
 
@@ -106,6 +109,13 @@ public sealed class SchoolsDbContext(DbContextOptions<SchoolsDbContext> options,
             e.HasKey(x => x.Id);
             e.HasIndex(x => new { x.TenantId, x.ClassId, x.Name }).IsUnique();
             e.Property(x => x.Name).HasMaxLength(30);
+        });
+        modelBuilder.Entity<Campus>(e =>
+        {
+            e.ToTable("campus");
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.TenantId, x.Name }).IsUnique();
+            e.Property(x => x.Name).HasMaxLength(100);
         });
         modelBuilder.Entity<Student>(e =>
         {

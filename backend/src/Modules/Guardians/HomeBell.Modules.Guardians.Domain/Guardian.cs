@@ -47,9 +47,25 @@ public sealed class Guardian : AggregateRoot, ITenantOwned
 
     public DateTimeOffset? ActivatedAt { get; private set; }
 
+    /// <summary>Last pickup this guardian acknowledged (shown to the primary guardian for delegates).</summary>
+    public DateTimeOffset? LastPickupAt { get; private set; }
+
     public DateTimeOffset? LastActiveAt { get; set; }
 
     public DateTimeOffset? ValidUntil { get; set; }
+
+    /// <summary>Additional guardians: the primary guardian who invited them (ADR-0011).</summary>
+    public Guid? InvitedByGuardianId { get; private set; }
+
+    /// <summary>Additional guardians: the seat this profile uses.</summary>
+    public Guid? LicenseSeatId { get; private set; }
+
+    /// <summary>Contract LicenseValidityMode; null for primary guardians.</summary>
+    public string? ValidityMode { get; private set; }
+
+    public DateTimeOffset? ValidFrom { get; private set; }
+
+    public int? DurationDays { get; private set; }
 
     public DateTimeOffset? LastWelcomeSentAt { get; set; }
 
@@ -74,6 +90,52 @@ public sealed class Guardian : AggregateRoot, ITenantOwned
         ActivatedAt = at;
         UpdatedAt = at;
     }
+
+    /// <summary>A pending additional-guardian profile created by an invitation.</summary>
+    public static Guardian Invited(Guid id, Guid tenantId, Guid userId, string fullName, string phone, Guid invitedBy, Guid seatId,
+        string validityMode, DateTimeOffset? validUntil, int? durationDays, DateTimeOffset createdAt) =>
+        new(id, tenantId, userId, GuardianKind.Additional, fullName, phone, createdAt)
+        {
+            InvitedByGuardianId = invitedBy,
+            LicenseSeatId = seatId,
+            ValidityMode = validityMode,
+            ValidUntil = validUntil,
+            DurationDays = durationDays,
+            UpdatedAt = createdAt,
+        };
+
+    /// <summary>A revoked or expired delegate invited again: same profile row, fresh seat, validity and activation.</summary>
+    public void Reinvite(string fullName, Guid invitedBy, Guid seatId, string validityMode, DateTimeOffset? validUntil, int? durationDays, DateTimeOffset at)
+    {
+        FullName = fullName;
+        InvitedByGuardianId = invitedBy;
+        LicenseSeatId = seatId;
+        ValidityMode = validityMode;
+        ValidFrom = null;
+        ValidUntil = validUntil;
+        DurationDays = durationDays;
+        ActivatedAt = null;
+        SetState(GuardianState.PendingActivation, null, at);
+    }
+
+    public void SetValidity(string mode, DateTimeOffset? validFrom, DateTimeOffset? validUntil, int? durationDays, DateTimeOffset at)
+    {
+        ValidityMode = mode;
+        ValidFrom = validFrom;
+        ValidUntil = validUntil;
+        DurationDays = durationDays;
+        UpdatedAt = at;
+    }
+
+    /// <summary>Contract state as of <paramref name="now"/>: an active profile past its validity end is expired.</summary>
+    public string EffectiveState(DateTimeOffset now) =>
+        State == GuardianState.Active && ValidUntil is { } until && until <= now ? GuardianState.Expired : State;
+
+    public void Expire(string reason, DateTimeOffset at) => SetState(GuardianState.Expired, reason, at);
+
+    public void RecordPickup(DateTimeOffset at) => LastPickupAt = LastPickupAt is { } last && last > at ? last : at;
+
+    public void Revoke(string reason, DateTimeOffset at) => SetState(GuardianState.Revoked, reason, at);
 
     public void Block(string reason, DateTimeOffset? at = null) => SetState(GuardianState.Blocked, reason, at ?? DateTimeOffset.UtcNow);
 

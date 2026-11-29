@@ -213,6 +213,7 @@ export default function NewTenantPage() {
                   onChange={(e) => set('region', e.target.value)}
                   options={[
                     { value: 'sa-central', label: 'Saudi Arabia (in-Kingdom)' },
+                    { value: 'in-west', label: 'India (in-country)' },
                     { value: 'us-east', label: 'US East' },
                     { value: 'eu-west', label: 'EU West' },
                     { value: 'me-central', label: 'Middle East' },

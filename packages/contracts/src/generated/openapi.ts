@@ -2583,6 +2583,8 @@ export interface components {
       model: string;
       osVersion: string;
       platform: components['schemas']['DevicePlatform'];
+      /** @description Reserved (stronger device identity, 11-future-hooks): the install's Keystore / Secure Enclave public key, used later to check `X-Device-Signature`. Not sent in the MVP; the server ignores it. */
+      publicKey?: string | null;
     };
     DeviceLocation: {
       accuracyMeters: number;
@@ -2607,6 +2609,8 @@ export interface components {
     };
     DeviceSummary: {
       activatedAt: components['schemas']['Timestamp'];
+      /** @description Reserved (stronger device identity, 11-future-hooks): Play Integrity / App Attest result. Absent or null in the MVP. */
+      attestationStatus?: string | null;
       deviceId: components['schemas']['Uuid'];
       /** Format: date-time */
       lastSeenAt?: string | null;
@@ -2648,6 +2652,11 @@ export interface components {
     };
     Display: {
       appVersion?: string | null;
+      /**
+       * Format: uuid
+       * @description Reserved (multi-campus, 11-future-hooks). Absent or null until a tenant has campuses.
+       */
+      campusId?: string | null;
       id: components['schemas']['Uuid'];
       /** Format: date-time */
       lastHeartbeatAt?: string | null;
@@ -3750,6 +3759,11 @@ export interface components {
     QueueItem: {
       /** Format: date-time */
       acknowledgedAt?: string | null;
+      /**
+       * Format: uuid
+       * @description Reserved (multi-campus, 11-future-hooks). Absent or null until a tenant has campuses.
+       */
+      campusId?: string | null;
       /** Format: date-time */
       closedAt?: string | null;
       /** Format: date-time */
@@ -3978,6 +3992,11 @@ export interface components {
       userId: components['schemas']['Uuid'];
     };
     Student: {
+      /**
+       * Format: uuid
+       * @description Reserved (multi-campus, 11-future-hooks). Absent or null until a tenant has campuses.
+       */
+      campusId?: string | null;
       classId: components['schemas']['Uuid'];
       className: string;
       createdAt: components['schemas']['Timestamp'];
@@ -8290,6 +8309,7 @@ export interface operations {
           'text/csv': string;
         };
       };
+      400: components['responses']['BadRequest'];
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
     };
@@ -8367,6 +8387,7 @@ export interface operations {
           'text/csv': string;
         };
       };
+      400: components['responses']['BadRequest'];
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
     };
@@ -8400,6 +8421,7 @@ export interface operations {
           'text/csv': string;
         };
       };
+      400: components['responses']['BadRequest'];
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
     };

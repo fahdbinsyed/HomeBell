@@ -1,0 +1,13 @@
+# Web image build context (repository root). The API image uses backend/ as its context.
+.git
+**/node_modules
+**/.next
+**/.turbo
+**/coverage
+**/*.tsbuildinfo
+backend
+apps/mobile-guardian
+docs
+infra
+**/.env
+**/.env.*

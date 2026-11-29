@@ -52,7 +52,8 @@ export default function TenantOverview() {
       setSupportOpen(false);
       setReason('');
       toast(`Support session started — ends ${formatDateTime(s.expiresAt)}`);
-      // Mock mode: hand the session to the school app (separate origin). Phase 3: BFF token exchange.
+      // Hand the session to the school app (separate origin). Mock: a payload for its mock DB.
+      // Real: the BFF's sealed, single-use `handoffCode` (not in the contract; ADR-0016).
       const handoff = mock
         ? encodeSupportHandoff({
             tenantId,
@@ -60,7 +61,11 @@ export default function TenantOverview() {
             platformUserName: s.platformUser.displayName,
             reason: s.reason,
           })
-        : s.id;
+        : (s as typeof s & { handoffCode?: string }).handoffCode;
+      if (!handoff)
+        return toast(
+          'Support session started, but the school dashboard hand-off is not configured.',
+        );
       window.open(`${SCHOOL_APP}/support#${handoff}`, '_blank', 'noopener');
     },
   });

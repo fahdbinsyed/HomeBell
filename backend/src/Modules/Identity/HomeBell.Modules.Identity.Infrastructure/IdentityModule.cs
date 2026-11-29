@@ -9,6 +9,7 @@ using HomeBell.Modules.Identity.Contracts;
 using HomeBell.Modules.Identity.Domain;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Routing;
@@ -16,6 +17,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 
 namespace HomeBell.Modules.Identity.Infrastructure;
 
@@ -35,6 +37,8 @@ public sealed class SmtpOptions
 /// <summary>Composition entry point of the Identity module.</summary>
 public sealed class IdentityModule : IModule
 {
+    private static bool IsBase64(string value) => Convert.TryFromBase64String(value, new byte[value.Length], out _);
+
     public string Name => "Identity";
 
     public string Schema => IdentityDbContext.SchemaName;
@@ -50,13 +54,29 @@ public sealed class IdentityModule : IModule
         services.AddSingleton(configuration.GetSection("Terms").Get<TermsOptions>() ?? new TermsOptions());
         services.AddSingleton(configuration.GetSection("StaffAuth").Get<StaffAuthOptions>() ?? new StaffAuthOptions());
         services.AddSingleton<IdentityCrypto>();
+        services.AddSingleton<IKeyedHasher>(sp => sp.GetRequiredService<IdentityCrypto>());
         services.AddSingleton<IPasswordHasher<UserAccount>, PasswordHasher<UserAccount>>();
         services.AddDataProtection().SetApplicationName("HomeBell");
+        // Outside Development the key ring lives in Postgres (shared, survives deploys). Development keeps the local
+        // file-system ring so existing local TOTP enrolments keep working.
+        services.AddSingleton<IConfigureOptions<KeyManagementOptions>>(sp => new ConfigureOptions<KeyManagementOptions>(o =>
+        {
+            if (!sp.GetRequiredService<IHostEnvironment>().IsDevelopment())
+            {
+                o.XmlRepository = new DataProtectionKeyStore(sp.GetRequiredService<HomeBellDataSources>());
+            }
+        }));
+        if (!string.IsNullOrWhiteSpace(otp.HashKey) && !IsBase64(otp.HashKey))
+        {
+            throw new InvalidOperationException("Otp:HashKey must be base64 (e.g. `openssl rand -base64 32`).");
+        }
         services.AddScoped<SessionService>();
         services.AddScoped<MeBuilder>();
         services.AddScoped<StaffAuthService>();
         services.AddScoped<StaffInvitationAuth>();
         services.AddScoped<IUserDirectory, UserDirectory>();
+        services.AddScoped<DeviceTransferService>();
+        services.AddScoped<IDeviceTransfers, DeviceTransfers>();
         var fixedCode = configuration["Otp:DevelopmentFixedCode"];
         services.AddScoped(sp =>
         {
@@ -69,9 +89,21 @@ public sealed class IdentityModule : IModule
         services.AddScoped<ISessionIssuer>(sp => sp.GetRequiredService<IdentitySessionIssuer>());
         services.AddScoped<IOtpUsage>(sp => sp.GetRequiredService<IdentitySessionIssuer>());
         services.AddSingleton<IEmailSender, SmtpEmailSender>();
+        var sms = configuration.GetSection("Sms").Get<SmsOptions>() ?? new SmsOptions();
+        services.AddSingleton(sms);
         if (smtp.OtpDelivery == "smtp")
         {
             services.AddSingleton<IOtpSender, MailpitOtpSender>();
+        }
+        else if (!string.IsNullOrWhiteSpace(sms.Provider))
+        {
+            // The provider's adapter registers itself as an ISmsGateway; the name in Sms:Provider picks it.
+            services.AddSingleton<IOtpSender>(sp =>
+            {
+                var gateway = sp.GetServices<ISmsGateway>().FirstOrDefault(g => string.Equals(g.Name, sms.Provider, StringComparison.OrdinalIgnoreCase))
+                    ?? throw new InvalidOperationException($"Sms:Provider '{sms.Provider}' has no registered gateway.");
+                return new SmsOtpSender(gateway, sms);
+            });
         }
         else
         {
@@ -83,6 +115,8 @@ public sealed class IdentityModule : IModule
     {
         PlatformUserEndpoints.Map(endpoints);
         GuardianMeEndpoints.Map(endpoints);
+        DeviceTransferEndpoints.Map(endpoints);
+        InvitationEndpoints.Map(endpoints);
 
         var auth = endpoints.MapGroup("/v1/auth").RequireRateLimiting("auth");
 
@@ -205,7 +239,7 @@ internal sealed class MailpitOtpSender(IEmailSender email) : IOtpSender
                 : $"HomeBell code: {code}. It expires in 5 minutes. Never share this code.", cancellationToken);
 }
 
-/// <summary>Until an SMS provider is chosen (Phase 3 decision), production OTP sends fail closed.</summary>
+/// <summary>No SMS provider configured (Sms:Provider empty): OTP sends fail closed.</summary>
 internal sealed class UnavailableOtpSender : IOtpSender
 {
     public Task SendAsync(string phoneE164, string code, string purpose, CancellationToken cancellationToken) =>

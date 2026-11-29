@@ -87,6 +87,11 @@ export default function SchoolLoginPage() {
         >
           {mfaToken ? 'Verify' : 'Sign in'}
         </Button>
+        {!mfaToken && (
+          <a href="/forgot-password" className="text-center text-sm text-text-muted underline">
+            Forgot password?
+          </a>
+        )}
       </form>
     </AuthLayout>
   );

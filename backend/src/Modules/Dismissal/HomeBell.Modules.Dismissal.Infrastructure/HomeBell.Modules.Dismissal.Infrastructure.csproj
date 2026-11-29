@@ -5,5 +5,14 @@
   <ItemGroup>
     <ProjectReference Include="../HomeBell.Modules.Dismissal.Application/HomeBell.Modules.Dismissal.Application.csproj" />
     <ProjectReference Include="../../../BuildingBlocks/HomeBell.BuildingBlocks.Infrastructure/HomeBell.BuildingBlocks.Infrastructure.csproj" />
+    <ProjectReference Include="../../Schools/HomeBell.Modules.Schools.Contracts/HomeBell.Modules.Schools.Contracts.csproj" />
+    <ProjectReference Include="../../Guardians/HomeBell.Modules.Guardians.Contracts/HomeBell.Modules.Guardians.Contracts.csproj" />
+    <ProjectReference Include="../../Platform/HomeBell.Modules.Platform.Contracts/HomeBell.Modules.Platform.Contracts.csproj" />
+    <ProjectReference Include="../../Notifications/HomeBell.Modules.Notifications.Contracts/HomeBell.Modules.Notifications.Contracts.csproj" />
+    <ProjectReference Include="../../Identity/HomeBell.Modules.Identity.Contracts/HomeBell.Modules.Identity.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.StackExchangeRedis" />
   </ItemGroup>
 </Project>

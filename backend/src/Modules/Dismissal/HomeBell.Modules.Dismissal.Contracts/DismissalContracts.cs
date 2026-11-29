@@ -1,0 +1,42 @@
+namespace HomeBell.Modules.Dismissal.Contracts;
+
+/// <summary>What an audio announcement says: the queue event already carries the display name and class label.</summary>
+public sealed record Announcement(Guid TenantId, Guid PickupRequestId, string StudentDisplayName, string ClassLabel, string? Zone, string Locale);
+
+/// <summary>
+/// Future hook (audio announcements, feature key <c>audio.announcements</c>, default off): reserved, not called in the MVP.
+/// A later implementation speaks on the display app (cloud TTS or on-device) with per-tenant voice settings.
+/// </summary>
+public interface IAnnouncementSink
+{
+    Task AnnounceAsync(Announcement announcement, CancellationToken cancellationToken);
+}
+
+public sealed record PickupCounts(int Total, int Requested, int SentOut, int Acknowledged, int Cancelled, int Exception, int Resolved, int Unresolved, double? MedianMinutesToAcknowledge);
+
+/// <summary>Today's pickup counts for the school dashboard.</summary>
+public interface IPickupStats
+{
+    Task<PickupCounts> CountsAsync(Guid tenantId, DateOnly queueDate, CancellationToken cancellationToken);
+
+    /// <summary>Platform usage: pickups by school-local queue day (today, last 7 and 30 days including today).</summary>
+    Task<PickupUsage> UsageAsync(Guid tenantId, CancellationToken cancellationToken);
+}
+
+public sealed record PickupUsage(int Today, int Last7Days, int Last30Days, int UnresolvedLast30Days);
+
+public sealed record DisplayCounts(int Online, int Total);
+
+/// <summary>Paired TV displays (dashboard, displays.max usage).</summary>
+public interface IDisplayStats
+{
+    Task<DisplayCounts> CountsAsync(Guid tenantId, CancellationToken cancellationToken);
+}
+
+/// <summary>The guardian's open pickup request per child (for GET /v1/me/children).</summary>
+public interface IGuardianActivePickups
+{
+    /// <returns>Keyed by (tenantId, studentId); values are contract <c>GuardianPickupRequest</c> objects.</returns>
+    Task<IReadOnlyDictionary<(Guid TenantId, Guid StudentId), object>> ActiveForUserAsync(
+        Guid userId, IReadOnlyCollection<(Guid TenantId, Guid StudentId, DateOnly QueueDate)> children, CancellationToken cancellationToken);
+}

@@ -1,6 +1,8 @@
 using HomeBell.BuildingBlocks.Application;
 using HomeBell.BuildingBlocks.Domain.Contract;
 using HomeBell.BuildingBlocks.Infrastructure.Security;
+using HomeBell.Modules.Dismissal.Contracts;
+using HomeBell.Modules.Guardians.Contracts;
 using HomeBell.Modules.Guardians.Domain;
 using HomeBell.Modules.Platform.Contracts;
 using HomeBell.Modules.Schools.Contracts;
@@ -28,7 +30,7 @@ internal static class MeEndpoints
     public static void Map(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/v1/me/children", async (ICurrentActor actor, GuardiansDbContext db, ITenantContext tenant, IStudentDirectory students, ITenantDirectory tenants,
-            IEntitlements entitlements, ISchoolSettingsReader settings, IClock clock, CancellationToken ct) =>
+            IEntitlements entitlements, ISchoolSettingsReader settings, IGuardianActivePickups pickups, IClock clock, CancellationToken ct) =>
         {
             var userId = actor.Id!.Value;
             List<Guardian> profiles;
@@ -45,6 +47,7 @@ internal static class MeEndpoints
             var now = clock.UtcNow;
             var tenantInfo = await tenants.GetManyAsync(profiles.Select(p => p.TenantId).Distinct().ToList(), ct);
             var children = new List<ChildSummaryDto>();
+            var queueDates = new Dictionary<Guid, DateOnly>();
             var contexts = new List<GuardianTenantContextDto>();
             foreach (var profile in profiles.Where(p => tenantInfo.ContainsKey(p.TenantId)).OrderBy(p => tenantInfo[p.TenantId].Name, StringComparer.OrdinalIgnoreCase))
             {
@@ -53,11 +56,14 @@ internal static class MeEndpoints
                 bool Has(string key) => ent.Features.Any(f => f.Key == key && f.Enabled);
                 var school = await settings.GetAsync(t.Id, ct);
                 var (date, _, dow) = TenantTime.Local(t.Timezone, now);
+                queueDates[t.Id] = date;
                 var w = school.Windows.FirstOrDefault(x => x.IsoDayOfWeek == dow);
                 var window = w is null ? null : new PickupEligibilityRules.Window(TenantTime.ToInstant(t.Timezone, date, w.OpensAt), TenantTime.ToInstant(t.Timezone, date, w.ClosesAt));
                 var locationRequired = school.LocationRuleEnabled && Has(FeatureKey.DismissalLocationRule);
 
-                contexts.Add(new GuardianTenantContextDto(t.Id, t.Name, t.OperationalMode, profile.Id, profile.State, profile.Kind, null,
+                var state = profile.EffectiveState(now);
+                contexts.Add(new GuardianTenantContextDto(t.Id, t.Name, t.OperationalMode, profile.Id, state, profile.Kind,
+                    profile.Kind == GuardianKind.Additional ? Licensing.Validity(profile) : null,
                     profile.Kind == GuardianKind.Primary && profile.State == GuardianState.Active && Has(FeatureKey.GuardiansAdditionalPurchase),
                     Has(FeatureKey.BrandingCustom) ? school.LogoUrl : null, Has(FeatureKey.BrandingCustom) ? school.PrimaryColor : null));
 
@@ -66,13 +72,15 @@ internal static class MeEndpoints
                 foreach (var link in mine.Where(l => refs.ContainsKey(l.StudentId)))
                 {
                     var s = refs[link.StudentId];
-                    var reason = PickupEligibilityRules.Rejection(t.OperationalMode, Has(FeatureKey.DismissalQueue), profile.State, s.Status, s.DismissalEligibility, window, now);
+                    var reason = PickupEligibilityRules.Rejection(t.OperationalMode, Has(FeatureKey.DismissalQueue), state, s.Status, s.DismissalEligibility, window, now);
                     children.Add(new ChildSummaryDto(s.Id, t.Id, t.Name, s.FirstName, s.LastName, s.PreferredName, s.ClassName, s.SectionName,
                         link.Relationship, profile.Kind, new PickupEligibilityDto(reason is null, reason, window?.OpensAt, window?.ClosesAt, locationRequired),
-                        null)); // active requests arrive with the live queue (Phase 4)
+                        null));
                 }
             }
 
+            var active = await pickups.ActiveForUserAsync(userId, children.Select(c => (c.TenantId, c.StudentId, queueDates[c.TenantId])).ToList(), ct);
+            children = children.Select(c => active.TryGetValue((c.TenantId, c.StudentId), out var r) ? c with { ActiveRequest = r } : c).ToList();
             return new ChildListDto(children, contexts);
         }).RequireGuardian();
     }

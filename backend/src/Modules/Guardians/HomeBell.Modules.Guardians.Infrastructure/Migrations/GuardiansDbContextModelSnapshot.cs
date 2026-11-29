@@ -132,11 +132,19 @@ namespace HomeBell.Modules.Guardians.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<int?>("DurationDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_days");
+
                     b.Property<string>("FullName")
                         .IsRequired()
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)")
                         .HasColumnName("full_name");
+
+                    b.Property<Guid?>("InvitedByGuardianId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("invited_by_guardian_id");
 
                     b.Property<string>("Kind")
                         .IsRequired()
@@ -148,9 +156,17 @@ namespace HomeBell.Modules.Guardians.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_active_at");
 
+                    b.Property<DateTimeOffset?>("LastPickupAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_pickup_at");
+
                     b.Property<DateTimeOffset?>("LastWelcomeSentAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_welcome_sent_at");
+
+                    b.Property<Guid?>("LicenseSeatId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("license_seat_id");
 
                     b.Property<string>("Phone")
                         .IsRequired()
@@ -185,9 +201,18 @@ namespace HomeBell.Modules.Guardians.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
 
+                    b.Property<DateTimeOffset?>("ValidFrom")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("valid_from");
+
                     b.Property<DateTimeOffset?>("ValidUntil")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("valid_until");
+
+                    b.Property<string>("ValidityMode")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("validity_mode");
 
                     b.Property<uint>("xmin")
                         .IsConcurrencyToken()
@@ -209,6 +234,93 @@ namespace HomeBell.Modules.Guardians.Infrastructure.Migrations
                         .HasDatabaseName("ix_guardian_tenant_id_user_id");
 
                     b.ToTable("guardian", "guardians");
+                });
+
+            modelBuilder.Entity("HomeBell.Modules.Guardians.Domain.GuardianInvitation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("code_hash");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedByGuardianId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_guardian_id");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("full_name");
+
+                    b.Property<Guid>("GuardianId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("guardian_id");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("phone");
+
+                    b.Property<DateTimeOffset?>("RedeemedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("redeemed_at");
+
+                    b.Property<Guid?>("RedeemedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("redeemed_by_user_id");
+
+                    b.Property<string>("Relationship")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("relationship");
+
+                    b.Property<Guid>("SeatId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("seat_id");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("state");
+
+                    b.PrimitiveCollection<Guid[]>("StudentIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("student_ids");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_guardian_invitation");
+
+                    b.HasIndex("CodeHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_guardian_invitation_code_hash");
+
+                    b.HasIndex("TenantId", "GuardianId")
+                        .HasDatabaseName("ix_guardian_invitation_tenant_id_guardian_id");
+
+                    b.ToTable("guardian_invitation", "guardians");
                 });
 
             modelBuilder.Entity("HomeBell.Modules.Guardians.Domain.GuardianStudentLink", b =>
@@ -263,6 +375,77 @@ namespace HomeBell.Modules.Guardians.Infrastructure.Migrations
                         .HasFilter("is_primary AND removed_at IS NULL");
 
                     b.ToTable("guardian_student_link", "guardians");
+                });
+
+            modelBuilder.Entity("HomeBell.Modules.Guardians.Domain.LicenseSeat", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AssignedGuardianId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assigned_guardian_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("OwnerGuardianId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_guardian_id");
+
+                    b.Property<Guid?>("PurchaseRecordId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("purchase_record_id");
+
+                    b.Property<int>("ReassignmentsUsed")
+                        .HasColumnType("integer")
+                        .HasColumnName("reassignments_used");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("source");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("state");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("TermEndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("term_ends_at");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_license_seat");
+
+                    b.HasIndex("PurchaseRecordId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_license_seat_purchase_record_id")
+                        .HasFilter("purchase_record_id IS NOT NULL");
+
+                    b.HasIndex("TenantId", "OwnerGuardianId")
+                        .HasDatabaseName("ix_license_seat_tenant_id_owner_guardian_id");
+
+                    b.ToTable("license_seat", "guardians");
                 });
 #pragma warning restore 612, 618
         }

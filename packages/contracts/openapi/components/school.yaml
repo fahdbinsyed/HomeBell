@@ -202,6 +202,10 @@ Student:
     sectionId:
       type: [string, 'null']
       format: uuid
+    campusId:
+      type: [string, 'null']
+      format: uuid
+      description: Reserved (multi-campus, 11-future-hooks). Absent or null until a tenant has campuses.
     sectionName:
       type: [string, 'null']
     status:
@@ -600,6 +604,10 @@ Display:
       type: string
     zone:
       type: [string, 'null']
+    campusId:
+      type: [string, 'null']
+      format: uuid
+      description: Reserved (multi-campus, 11-future-hooks). Absent or null until a tenant has campuses.
     state:
       $ref: './enums.yaml#/DisplayState'
     online:

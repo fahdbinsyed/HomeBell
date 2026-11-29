@@ -323,6 +323,12 @@ DeviceInfo:
     appVersion:
       type: string
       maxLength: 50
+    publicKey:
+      type: [string, 'null']
+      maxLength: 1024
+      description: >-
+        Reserved (stronger device identity, 11-future-hooks): the install's Keystore / Secure Enclave public
+        key, used later to check `X-Device-Signature`. Not sent in the MVP; the server ignores it.
 OtpSendRequest:
   type: object
   required: [phone, purpose]
@@ -468,6 +474,11 @@ DeviceSummary:
     lastSeenAt:
       type: [string, 'null']
       format: date-time
+    attestationStatus:
+      type: [string, 'null']
+      description: >-
+        Reserved (stronger device identity, 11-future-hooks): Play Integrity / App Attest result. Absent or
+        null in the MVP.
 DeviceConflictTokenRequest:
   type: object
   required: [conflictToken]

@@ -6,10 +6,20 @@ import { decodeSupportHandoff } from '@homebell/mocks';
 import { AuthLayout, Banner, Logo, Spinner } from '@homebell/ui-web';
 import { useApi } from '@homebell/web-core';
 
+const INVALID =
+  'This support link is invalid or has expired. Start a new session from the platform portal.';
+
+const readCookie = (name: string) =>
+  document.cookie
+    .split('; ')
+    .find((c) => c.startsWith(`${name}=`))
+    ?.slice(name.length + 1);
+
 /**
- * Entry point for platform support sessions (read-only "view as school").
- * Mock mode: imports the hand-off payload into this app's mock DB.
- * Phase 3: the BFF exchanges the session id for a support cookie.
+ * Entry point for platform support sessions (read-only "view as school"). The hand-off arrives in the
+ * URL fragment, which browsers never send to a server, and is single-use.
+ * - Mock mode: imports the payload into this app's mock DB.
+ * - Real mode: the BFF exchanges the sealed code for the support session cookie.
  */
 export default function SupportEntryPage() {
   const { mock } = useApi();
@@ -21,15 +31,31 @@ export default function SupportEntryPage() {
   useEffect(() => {
     if (handled.current) return;
     handled.current = true;
-    const payload = decodeSupportHandoff(window.location.hash.slice(1));
+    const fragment = window.location.hash.slice(1);
     window.history.replaceState(null, '', '/support');
-    if (!mock) return setError('Support sessions connect through the real API in Phase 3.');
-    if (!payload || !mock.importSupportSession(payload))
-      return setError(
-        'This support link is invalid or has expired. Start a new session from the platform portal.',
-      );
-    void qc.invalidateQueries();
-    router.replace(`/t/${payload.tenantId}/overview`);
+    if (mock) {
+      const payload = decodeSupportHandoff(fragment);
+      if (!payload || !mock.importSupportSession(payload)) return setError(INVALID);
+      void qc.invalidateQueries();
+      return router.replace(`/t/${payload.tenantId}/overview`);
+    }
+    if (!fragment) return setError(INVALID);
+    void (async () => {
+      const csrfName = '__Host-hb_school_csrf';
+      if (!readCookie(csrfName)) await fetch('/api/hb/csrf', { credentials: 'same-origin' });
+      const res = await fetch('/api/hb/support/redeem', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': readCookie(csrfName) ?? '' },
+        body: JSON.stringify({ code: fragment }),
+      }).catch(() => null);
+      const body = res?.ok
+        ? ((await res.json().catch(() => null)) as { tenantId?: string } | null)
+        : null;
+      if (!body?.tenantId) return setError(INVALID);
+      qc.clear();
+      router.replace(`/t/${body.tenantId}/overview`);
+    })();
   }, [mock, qc, router]);
   return (
     <AuthLayout brand={<Logo product="for Schools" />} title="Opening support session">

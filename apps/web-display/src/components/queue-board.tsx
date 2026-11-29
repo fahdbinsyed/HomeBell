@@ -22,7 +22,7 @@ export function QueueBoard({
   onUnpaired: () => void;
   onTokenRotated: (t: string) => void;
 }) {
-  const { client, mock } = useApi();
+  const { client, createDisplayFeed } = useApi();
   const auth = useMemo(() => ({ Authorization: `Bearer ${token}` }), [token]);
   const [feed, setFeed] = useState<DisplayFeed | null>(null);
   const [blocked, setBlocked] = useState<string | null>(null);
@@ -93,15 +93,10 @@ export function QueueBoard({
     }
   }, [client, auth, upsert, remove, loadSnapshot, handleError]);
 
-  // Snapshot + realtime (mock feed now; SignalR in Phase 4) with polling fallback.
+  // Snapshot + realtime (mock feed or SignalR /hubs/display) with polling fallback.
   useEffect(() => {
     void loadSnapshot();
-    if (!mock) {
-      const h = setInterval(() => void loadSnapshot(), POLL_MS);
-      setConnection('disconnected');
-      return () => clearInterval(h);
-    }
-    const channel = mock.createDisplayFeed(() => token);
+    const channel = createDisplayFeed(() => token);
     const subs = [
       channel.onStateChange((s) => {
         setConnection(s);
@@ -131,7 +126,7 @@ export function QueueBoard({
       clearInterval(poll);
       void channel.disconnect();
     };
-  }, [mock, token, loadSnapshot, catchUp, upsert, remove, onUnpaired]);
+  }, [createDisplayFeed, token, loadSnapshot, catchUp, upsert, remove, onUnpaired]);
 
   useEffect(() => {
     const beat = async () => {

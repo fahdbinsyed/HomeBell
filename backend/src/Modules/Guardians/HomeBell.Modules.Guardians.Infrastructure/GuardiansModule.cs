@@ -25,15 +25,29 @@ public sealed class GuardiansModule : IModule
         services.AddModuleDbContext<GuardiansDbContext>(Schema, (o, d) => new GuardiansDbContext(o, d));
         services.AddScoped<IGuardianProfileDirectory, GuardianProfileDirectory>();
         services.AddScoped<IGuardianStats, GuardianStats>();
+        services.AddScoped<IGuardianRoster, GuardianRoster>();
         services.AddScoped<GuardianLinks>();
         services.AddScoped<IGuardianLinks>(sp => sp.GetRequiredService<GuardianLinks>());
         services.AddScoped<GuardianViews>();
+
+        var options = configuration.GetSection("Guardians").Get<GuardiansOptions>() ?? new GuardiansOptions();
+        services.AddSingleton(options);
+        services.AddScoped<Licensing>();
+        services.AddScoped<ILicenseSeats, LicenseSeats>();
+        services.AddScoped<IGuardianInvitations, GuardianInvitations>();
+        services.AddScoped<IGuardianAccessEvents, GuardianAccessEvents>();
+        services.AddScoped<IGuardianExpirySweep, GuardianExpirySweep>();
+        if (options.ExpiryWorkerEnabled && !string.IsNullOrWhiteSpace(configuration.GetConnectionString("Database")))
+        {
+            services.AddHostedService<GuardianExpiryWorker>();
+        }
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)
     {
         GuardianEndpoints.Map(endpoints);
         MeEndpoints.Map(endpoints);
+        LicensingEndpoints.Map(endpoints);
     }
 }
 
@@ -46,6 +60,10 @@ public sealed class GuardiansDbContext(DbContextOptions<GuardiansDbContext> opti
     public DbSet<Guardian> Guardians => Set<Guardian>();
 
     public DbSet<GuardianStudentLink> Links => Set<GuardianStudentLink>();
+
+    public DbSet<LicenseSeat> Seats => Set<LicenseSeat>();
+
+    public DbSet<GuardianInvitation> Invitations => Set<GuardianInvitation>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder)
     {
@@ -61,6 +79,7 @@ public sealed class GuardiansDbContext(DbContextOptions<GuardiansDbContext> opti
             e.Property(x => x.FullName).HasMaxLength(120);
             e.Property(x => x.Phone).HasMaxLength(16);
             e.Property(x => x.StateReason).HasMaxLength(500);
+            e.Property(x => x.ValidityMode).HasMaxLength(24);
             e.Ignore(x => x.ActivatesOnLogin);
             e.Ignore(x => x.BlockedReason);
             e.Property<uint>("xmin").IsRowVersion();
@@ -74,6 +93,28 @@ public sealed class GuardiansDbContext(DbContextOptions<GuardiansDbContext> opti
             // At most one active primary guardian per student.
             e.HasIndex(x => new { x.TenantId, x.StudentId }, "ux_link_one_primary").IsUnique().HasFilter("is_primary AND removed_at IS NULL");
             e.Property(x => x.Relationship).HasMaxLength(24);
+        });
+        modelBuilder.Entity<LicenseSeat>(e =>
+        {
+            e.ToTable("license_seat");
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.TenantId, x.OwnerGuardianId });
+            e.HasIndex(x => x.PurchaseRecordId).IsUnique().HasFilter("purchase_record_id IS NOT NULL");
+            e.Property(x => x.Source).HasMaxLength(24);
+            e.Property(x => x.State).HasMaxLength(16);
+            e.Property<uint>("xmin").IsRowVersion();
+        });
+        modelBuilder.Entity<GuardianInvitation>(e =>
+        {
+            e.ToTable("guardian_invitation");
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => x.CodeHash).IsUnique();
+            e.HasIndex(x => new { x.TenantId, x.GuardianId });
+            e.Property(x => x.CodeHash).HasMaxLength(64);
+            e.Property(x => x.FullName).HasMaxLength(120);
+            e.Property(x => x.Phone).HasMaxLength(16);
+            e.Property(x => x.Relationship).HasMaxLength(24);
+            e.Property(x => x.State).HasMaxLength(16);
         });
     }
 }
@@ -112,7 +153,22 @@ internal sealed class GuardianProfileDirectory(GuardiansDbContext db, ITenantCon
     }
 }
 
-internal sealed class GuardianStats(GuardiansDbContext db, ITenantContext tenant) : IGuardianStats
+internal sealed class GuardianRoster(GuardiansDbContext db, ITenantContext tenant) : IGuardianRoster
+{
+    public async Task<IReadOnlyList<GuardianRosterEntry>> ListAsync(Guid tenantId, string? kind, CancellationToken cancellationToken)
+    {
+        using var _ = tenant.Scope(tenantId);
+        var query = db.Guardians.AsNoTracking();
+        if (!string.IsNullOrEmpty(kind))
+        {
+            query = query.Where(g => g.Kind == kind);
+        }
+
+        return await query.Select(g => new GuardianRosterEntry(g.Id, g.UserId, g.FullName, g.Kind, g.State, g.LastActiveAt)).ToListAsync(cancellationToken);
+    }
+}
+
+internal sealed class GuardianStats(GuardiansDbContext db, ITenantContext tenant, IClock clock) : IGuardianStats
 {
     public async Task<GuardianCounts> CountsAsync(Guid tenantId, CancellationToken cancellationToken)
     {
@@ -122,12 +178,22 @@ internal sealed class GuardianStats(GuardiansDbContext db, ITenantContext tenant
             .Select(g => new { g.Key.Kind, g.Key.State, Count = g.Count() })
             .ToListAsync(cancellationToken);
         int Count(Func<string, string, bool> match) => rows.Where(r => match(r.Kind, r.State)).Sum(r => r.Count);
+
+        // Seats in the current term (a seat past its term end is expired, whatever its stored state).
+        var now = clock.UtcNow;
+        var seats = await db.Seats.AsNoTracking()
+            .Where(x => x.TermEndsAt > now && (x.State == LicenseSeatState.Available || x.State == LicenseSeatState.Assigned))
+            .GroupBy(x => x.State)
+            .Select(g => new { State = g.Key, Count = g.Count() })
+            .ToListAsync(cancellationToken);
         return new GuardianCounts(
             Count((k, s) => k == GuardianKind.Primary && s == GuardianState.Active),
             Count((k, s) => k == GuardianKind.Primary && s == GuardianState.PendingActivation),
             Count((k, s) => k == GuardianKind.Additional && s == GuardianState.Active),
             Count((_, s) => s == GuardianState.Blocked),
-            Count((_, s) => s == GuardianState.Deactivated));
+            Count((_, s) => s == GuardianState.Deactivated),
+            seats.Where(x => x.State == LicenseSeatState.Available).Sum(x => x.Count),
+            seats.Where(x => x.State == LicenseSeatState.Assigned).Sum(x => x.Count));
     }
 
     public async Task<IReadOnlyDictionary<Guid, int>> ActiveByTenantAsync(CancellationToken cancellationToken)
@@ -191,6 +257,31 @@ internal sealed class GuardianLinks(GuardiansDbContext db, ITenantContext tenant
     {
         using var _ = tenant.Scope(tenantId);
         return await db.Guardians.AnyAsync(g => g.Phone == phone, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<LinkedGuardianInfo>> LinkedGuardiansAsync(Guid tenantId, Guid studentId, CancellationToken cancellationToken)
+    {
+        using var _ = tenant.Scope(tenantId);
+        return await (from l in db.Links.AsNoTracking()
+                      where l.StudentId == studentId && l.RemovedAt == null
+                      join g in db.Guardians.AsNoTracking() on l.GuardianId equals g.Id
+                      select new LinkedGuardianInfo(g.Id, g.UserId, g.FullName, g.Kind, g.State, g.ValidUntil, l.Relationship, l.IsPrimary))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<(Guid TenantId, Guid StudentId, Guid GuardianId)>> StudentsOfGuardiansAsync(IReadOnlyCollection<Guid> guardianIds, CancellationToken cancellationToken)
+    {
+        if (guardianIds.Count == 0)
+        {
+            return [];
+        }
+
+        using var _ = tenant.CrossTenant("students linked to the caller's own guardian profiles");
+        var rows = await db.Links.AsNoTracking()
+            .Where(l => guardianIds.Contains(l.GuardianId) && l.RemovedAt == null)
+            .Select(l => new { l.TenantId, l.StudentId, l.GuardianId })
+            .ToListAsync(cancellationToken);
+        return rows.Select(r => (r.TenantId, r.StudentId, r.GuardianId)).ToList();
     }
 
     /// <summary>

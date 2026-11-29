@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: Contracts, typecheck, JS tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4 # version comes from packageManager in package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Fails when the OpenAPI/AsyncAPI sources and the generated TS/C# code drift apart.
+      - run: pnpm contracts:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+
+  backend:
+    name: Backend build and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: backend/global.json
+      # Integration tests start PostgreSQL 17 and Redis 7 with Testcontainers (Docker is available on
+      # GitHub-hosted Ubuntu runners). ContractCoverageTests fails when the contract gains an operation
+      # the API does not serve.
+      - run: dotnet build HomeBell.slnx -c Release
+        working-directory: backend
+      - run: dotnet test --solution HomeBell.slnx -c Release --no-build
+        working-directory: backend

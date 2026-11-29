@@ -93,6 +93,16 @@ DeviceId:
   schema:
     type: string
     format: uuid
+DeviceSignature:
+  name: X-Device-Signature
+  in: header
+  required: false
+  description: >-
+    Reserved (stronger device identity, 11-future-hooks): request signature made with the install's
+    Keystore / Secure Enclave key. Not sent or checked in the MVP; no operation references it yet.
+  schema:
+    type: string
+    maxLength: 1024
 DeviceIdOptional:
   name: X-Device-Id
   in: header

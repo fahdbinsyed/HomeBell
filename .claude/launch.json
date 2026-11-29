@@ -18,6 +18,24 @@
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["--filter", "@homebell/web-display", "dev"],
       "port": 3002
+    },
+    {
+      "name": "web-school-real",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@homebell/web-school", "dev"],
+      "port": 3000,
+      "env": {
+        "NEXT_PUBLIC_HB_API_MODE": "real"
+      }
+    },
+    {
+      "name": "web-platform-real",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@homebell/web-platform", "dev"],
+      "port": 3001,
+      "env": {
+        "NEXT_PUBLIC_HB_API_MODE": "real"
+      }
     }
   ]
 }

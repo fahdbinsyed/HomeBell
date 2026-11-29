@@ -117,6 +117,37 @@ namespace HomeBell.Modules.Schools.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("HomeBell.Modules.Schools.Domain.Campus", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_campus");
+
+                    b.HasIndex("TenantId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_campus_tenant_id_name");
+
+                    b.ToTable("campus", "schools");
+                });
+
             modelBuilder.Entity("HomeBell.Modules.Schools.Domain.ImportJob", b =>
                 {
                     b.Property<Guid>("Id")
@@ -337,6 +368,10 @@ namespace HomeBell.Modules.Schools.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<Guid?>("CampusId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("campus_id");
 
                     b.Property<Guid>("ClassId")
                         .HasColumnType("uuid")

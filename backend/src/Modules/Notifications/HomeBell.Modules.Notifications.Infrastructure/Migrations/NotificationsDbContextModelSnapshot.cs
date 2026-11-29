@@ -139,6 +139,10 @@ namespace HomeBell.Modules.Notifications.Infrastructure.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("data_json");
 
+                    b.Property<DateTimeOffset?>("PushedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("pushed_at");
+
                     b.Property<DateTimeOffset?>("ReadAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("read_at");
@@ -165,6 +169,10 @@ namespace HomeBell.Modules.Notifications.Infrastructure.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_notification");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_notification_push_outbox")
+                        .HasFilter("pushed_at IS NULL");
 
                     b.HasIndex("UserId", "CreatedAt")
                         .HasDatabaseName("ix_notification_user_id_created_at");

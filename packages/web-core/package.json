@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Shared web app plumbing: API/mock environment provider, auth hooks, live queue with realtime catch-up, pagination.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./bff": "./src/bff/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json"

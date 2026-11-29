@@ -22,6 +22,9 @@ public sealed class FileLoggingOptions
 
     public AppLogLevel MinimumLevel { get; set; } = AppLogLevel.Debug;
 
+    /// <summary>Lowest level written to the console (stdout). Error by default; Info in containers.</summary>
+    public AppLogLevel ConsoleMinimumLevel { get; set; } = AppLogLevel.Error;
+
     public long MaximumFileSizeBytes { get; set; } = 10_000_000;
 
     public int MaxSizeRollBackups { get; set; } = 10;
@@ -83,10 +86,10 @@ public static class HomeBellLogging
                     retainedFileCountLimit: options.MaxSizeRollBackups + 1,
                     shared: true,
                     encoding: System.Text.Encoding.UTF8))
-            // Error/Fatal also go to the console (container / service logs), like the Event Log appender.
+            // Console (container / service logs): Error and up by default; containers set FileLogging:ConsoleMinimumLevel=Info.
             .WriteTo.Logger(console => console
                 .Filter.ByExcluding(e => IsChannel(e, "audit"))
-                .WriteTo.Console(LogEventLevel.Error, outputTemplate: LineTemplate, formatProvider: System.Globalization.CultureInfo.InvariantCulture))
+                .WriteTo.Console(ToSerilog(options.ConsoleMinimumLevel), outputTemplate: LineTemplate, formatProvider: System.Globalization.CultureInfo.InvariantCulture))
             .CreateLogger();
 
         Log.Logger = logger;

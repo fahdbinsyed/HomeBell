@@ -37,6 +37,8 @@ export interface HomeBellClientOptions {
   getAccessToken?: () => string | null | Promise<string | null>;
   /** Guardian app: returns the install ID sent as X-Device-Id. */
   getDeviceId?: () => string | null | Promise<string | null>;
+  /** Web apps (BFF): returns the CSRF token sent as X-CSRF-Token on mutating requests. */
+  getCsrfToken?: () => string | null | Promise<string | null>;
   /** Called for 401 responses (e.g. to trigger refresh or forced logout). */
   onUnauthorized?: (problem: Problem | null, response: Response) => void;
   /** Override fetch (tests, MSW, React Native polyfills). */
@@ -65,6 +67,10 @@ export function createHomeBellClient(options: HomeBellClientOptions): HomeBellCl
       if (options.getAccessToken && !request.headers.has('Authorization')) {
         const token = await options.getAccessToken();
         if (token) request.headers.set('Authorization', `Bearer ${token}`);
+      }
+      if (options.getCsrfToken && !['GET', 'HEAD', 'OPTIONS'].includes(request.method)) {
+        const csrf = await options.getCsrfToken();
+        if (csrf) request.headers.set('X-CSRF-Token', csrf);
       }
       if (options.getDeviceId && !request.headers.has('X-Device-Id')) {
         const deviceId = await options.getDeviceId();

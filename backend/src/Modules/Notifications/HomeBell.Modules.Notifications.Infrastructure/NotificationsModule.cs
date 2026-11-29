@@ -28,6 +28,14 @@ public sealed class NotificationsModule : IModule
     {
         services.AddModuleDbContext<NotificationsDbContext>(Schema, (o, d) => new NotificationsDbContext(o, d));
         services.AddScoped<INotifier, Notifier>();
+        var push = configuration.GetSection("Notifications:Push").Get<PushOptions>() ?? new PushOptions();
+        services.AddSingleton(push);
+        services.AddSingleton<IPushSender, LoggingPushSender>();
+        services.AddScoped<IPushDispatcher, PushDispatcher>();
+        if (push.WorkerEnabled && !string.IsNullOrWhiteSpace(configuration.GetConnectionString("Database")))
+        {
+            services.AddHostedService<PushWorker>();
+        }
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)
@@ -131,6 +139,7 @@ public sealed class NotificationsDbContext(DbContextOptions<NotificationsDbConte
             e.Property(x => x.Title).HasMaxLength(200);
             e.Property(x => x.Body).HasMaxLength(1000);
             e.Property(x => x.DataJson).HasColumnType("jsonb");
+            e.HasIndex(x => x.CreatedAt).HasFilter("pushed_at IS NULL").HasDatabaseName("ix_notification_push_outbox");
         });
         modelBuilder.Entity<PushToken>(e =>
         {

@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { AppState } from 'react-native';
 import {
   createContext,
   useCallback,
@@ -18,6 +19,7 @@ import type {
   GuardianFeed,
   SecureStore,
 } from '@homebell/client-services';
+import { SignalRGuardianFeed } from '@homebell/client-services/signalr';
 import { createMockEnvironment, type MockEnvironment } from '@homebell/mocks/native';
 import { labels } from '@homebell/copy';
 import { billing } from '@/platform/billing';
@@ -59,6 +61,9 @@ export const useServices = () => useSession().services;
 const extra = (Constants.expoConfig?.extra ?? {}) as { apiMode?: string; apiBaseUrl?: string };
 const MODE =
   (process.env.EXPO_PUBLIC_HB_API_MODE ?? extra.apiMode ?? 'mock') === 'real' ? 'real' : 'mock';
+/** API origin; EXPO_PUBLIC_HB_API_BASE_URL overrides app.json (e.g. http://10.0.2.2:5080 on the Android emulator). */
+const API_BASE_URL =
+  process.env.EXPO_PUBLIC_HB_API_BASE_URL ?? extra.apiBaseUrl ?? 'https://api.homebell.app';
 const FATAL: ErrorCode[] = [
   'DEVICE_REVOKED',
   'SESSION_REVOKED',
@@ -115,7 +120,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const client = useMemo(() => {
     const c = createGuardianClient({
-      baseUrl: extra.apiBaseUrl ?? 'https://api.homebell.app',
+      baseUrl: API_BASE_URL,
       ...(mock ? { fetch: mock.fetch } : {}),
       getAccessToken: () => tokens.current?.accessToken ?? null,
       getDeviceId: () => currentDeviceId() ?? deviceIdentity.getDeviceId(),
@@ -195,10 +200,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     })();
   }, [client, clearLocal]);
 
-  // Guardian realtime feed (mock now; SignalR in Phase 4) → cache refresh, banners, forced sign-out.
+  // Guardian realtime feed (mock, or SignalR /hubs/guardian in real mode) → cache refresh, banners,
+  // forced sign-out. Every (re)connect takes the current access token, refreshed first when it is about
+  // to expire. Back in the foreground the feed reconnects if the OS dropped the socket, and queries are
+  // refetched so anything missed while in the background shows up.
   useEffect(() => {
-    if (status !== 'signedIn' || !mock) return;
-    const feed: GuardianFeed = mock.createGuardianFeed(() => tokens.current?.accessToken ?? null);
+    if (status !== 'signedIn' || me?.session.scope === 'guardian.license_purchase') return;
+    const feed: GuardianFeed = mock
+      ? mock.createGuardianFeed(() => tokens.current?.accessToken ?? null)
+      : new SignalRGuardianFeed(async () => {
+          const exp = Date.parse(tokens.current?.accessTokenExpiresAt ?? '');
+          if (Number.isFinite(exp) && exp - Date.now() < 30_000) await tryRefresh();
+          const accessToken = tokens.current?.accessToken;
+          if (!accessToken) throw new Error('Signed out');
+          return { url: `${API_BASE_URL.replace(/\/$/, '')}/hubs/guardian`, accessToken };
+        });
     const sub = feed.onEvent((e) => {
       if (e.type === 'session.revoked') return void clearLocal('DEVICE_REVOKED');
       void queryClient.invalidateQueries();
@@ -221,12 +237,23 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           opened: false,
         });
     });
-    void feed.connect();
+    const states = feed.onStateChange((st) => {
+      if (st === 'connected') void queryClient.invalidateQueries();
+    });
+    const connect = () => feed.connect().catch(() => undefined);
+    void connect();
+    const app = AppState.addEventListener('change', (next) => {
+      if (next !== 'active') return;
+      if (feed.state === 'disconnected' || feed.state === 'reconnecting') void connect();
+      void queryClient.invalidateQueries();
+    });
     return () => {
+      app.remove();
       sub.unsubscribe();
+      states.unsubscribe();
       void feed.disconnect();
     };
-  }, [status, mock, clearLocal]);
+  }, [status, mock, clearLocal, tryRefresh, me?.session.scope]);
 
   const value: SessionValue = {
     status,

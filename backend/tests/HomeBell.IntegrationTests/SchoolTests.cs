@@ -72,6 +72,8 @@ public sealed class SchoolTests(ApiFactory factory)
 
         // Dispatchers read students but never see restriction notes or guardian phone numbers.
         using var dispatcher = await SchoolTestData.StaffAsync(factory, school, "school.dispatcher");
+        // Every role reads entitlements: the web app gates features with them.
+        Assert.Equal(200, (await dispatcher.GetAsync("/v1/t/{tenantId}/entitlements", school.P("/entitlements"))).Status);
         var asDispatcher = await dispatcher.GetAsync("/v1/t/{tenantId}/students/{studentId}", sp);
         Assert.Equal(System.Text.Json.JsonValueKind.Null, asDispatcher["restrictionsNote"].ValueKind);
         Assert.Equal("FORBIDDEN", (await dispatcher.PostAsync("/v1/t/{tenantId}/students/{studentId}/deactivate", new { }, sp + "/deactivate")).Code);

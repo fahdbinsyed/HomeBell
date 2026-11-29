@@ -14,6 +14,7 @@ var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
 
 builder.Services.AddHomeBellLogging(config, builder.Environment);
+builder.Services.AddHomeBellTelemetry(config, builder.Environment);
 builder.Services.AddSingleton<IClock, SystemClock>();
 builder.Services.AddHomeBellPersistence(
     config.GetConnectionString("Database") ?? throw new InvalidOperationException("ConnectionStrings:Database is required."),
@@ -29,15 +30,36 @@ builder.Services.AddRateLimiter(o =>
     o.OnRejected = (ctx, ct) => new ValueTask(ProblemWriter.WriteAsync(ctx.HttpContext, ErrorCodes.RateLimited,
         meta: new Dictionary<string, object?> { ["retryAfterSeconds"] = 60 }));
 });
-builder.Services.Configure<ForwardedHeadersOptions>(o => o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto);
+// Rate limits and OTP per-IP limits key on the client IP. Behind a load balancer or the web BFF the API
+// must trust that hop's X-Forwarded-For, or every request looks like it comes from the proxy.
+var trustedProxies = config.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? [];
+var trustedNetworks = config.GetSection("ForwardedHeaders:KnownNetworks").Get<string[]>() ?? [];
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    o.ForwardLimit = config.GetValue("ForwardedHeaders:ForwardLimit", 1);
+    foreach (var ip in trustedProxies)
+    {
+        o.KnownProxies.Add(System.Net.IPAddress.Parse(ip));
+    }
+
+    foreach (var cidr in trustedNetworks)
+    {
+        o.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(cidr));
+    }
+});
 builder.Services.AddModules(config, Modules.All);
 builder.Services.AddScoped<DevSeeder>();
 
 var app = builder.Build();
 
+// Fail at startup, not on the first sign-in, when Sms:Provider names a gateway that is not registered.
+_ = app.Services.GetRequiredService<HomeBell.Modules.Identity.Contracts.IOtpSender>();
+
 app.UseForwardedHeaders();
 app.UseSerilogRequestLogging();
 app.UseContractProblems();
+app.UseCors(); // the TV display app calls /v1/display/* cross-origin (policy on those endpoints only)
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -50,6 +72,27 @@ app.Use(async (http, next) =>
 });
 
 app.MapGet("/health/live", () => Results.Ok(new { status = "live" }));
+// Readiness for the load balancer: the database (application role) and Redis answer. No details on failure.
+app.MapGet("/health/ready", async (HomeBellDataSources db, StackExchange.Redis.IConnectionMultiplexer redis, CancellationToken ct) =>
+{
+    try
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(3));
+        await using (var cmd = db.App.CreateCommand("SELECT 1"))
+        {
+            await cmd.ExecuteScalarAsync(timeout.Token);
+        }
+
+        await redis.GetDatabase().PingAsync().WaitAsync(timeout.Token);
+        return Results.Ok(new { status = "ready" });
+    }
+    catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+    {
+        LogHelper.WriteLine(AppLogLevel.Warning, Guid.CreateVersion7(), $"Readiness check failed: {ex.GetType().Name}");
+        return Results.Json(new { status = "unavailable" }, statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+});
 app.MapModules(Modules.All);
 
 if (config.GetValue("Database:MigrateOnStartup", app.Environment.IsDevelopment()) || args.Contains("--migrate"))
@@ -65,6 +108,12 @@ if (config.GetValue("Database:MigrateOnStartup", app.Environment.IsDevelopment()
     {
         return;
     }
+}
+
+if (!app.Environment.IsDevelopment() && !app.Environment.IsEnvironment("Testing") && trustedProxies.Length == 0 && trustedNetworks.Length == 0)
+{
+    LogHelper.WriteLine(AppLogLevel.Warning, Guid.CreateVersion7(),
+        "ForwardedHeaders:KnownProxies/KnownNetworks are empty: behind a proxy every client shares the proxy IP for rate limits");
 }
 
 LogHelper.WriteLine(AppLogLevel.Info, Guid.CreateVersion7(), $"HomeBell API starting ({app.Environment.EnvironmentName})");

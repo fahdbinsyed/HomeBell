@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: HomeBell API
-  version: 1.4.0
+  version: 1.6.0
   summary: Multi-tenant school pickup and dismissal platform.
   description: |
     HomeBell API v1 — the single source of truth for frontend and backend (ADR-0004).
@@ -2943,6 +2943,8 @@ paths:
             text/csv:
               schema:
                 type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
@@ -2974,6 +2976,8 @@ paths:
             text/csv:
               schema:
                 type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
@@ -3030,6 +3034,8 @@ paths:
             text/csv:
               schema:
                 type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
@@ -5288,6 +5294,12 @@ components:
         appVersion:
           type: string
           maxLength: 50
+        publicKey:
+          type:
+            - string
+            - 'null'
+          maxLength: 1024
+          description: 'Reserved (stronger device identity, 11-future-hooks): the install''s Keystore / Secure Enclave public key, used later to check `X-Device-Signature`. Not sent in the MVP; the server ignores it.'
     OtpVerifyRequest:
       type: object
       required:
@@ -5346,6 +5358,11 @@ components:
             - string
             - 'null'
           format: date-time
+        attestationStatus:
+          type:
+            - string
+            - 'null'
+          description: 'Reserved (stronger device identity, 11-future-hooks): Play Integrity / App Attest result. Absent or null in the MVP.'
     DeviceConflict:
       type: object
       required:
@@ -6813,6 +6830,12 @@ components:
             - string
             - 'null'
           format: uuid
+        campusId:
+          type:
+            - string
+            - 'null'
+          format: uuid
+          description: Reserved (multi-campus, 11-future-hooks). Absent or null until a tenant has campuses.
         sectionName:
           type:
             - string
@@ -7517,6 +7540,12 @@ components:
           description: Optional guardian note (e.g. "silver car, gate 2").
         verificationMethod:
           $ref: '#/components/schemas/VerificationMethod'
+        campusId:
+          type:
+            - string
+            - 'null'
+          format: uuid
+          description: Reserved (multi-campus, 11-future-hooks). Absent or null until a tenant has campuses.
     QueueSnapshot:
       type: object
       required:
@@ -7737,6 +7766,12 @@ components:
           type:
             - string
             - 'null'
+        campusId:
+          type:
+            - string
+            - 'null'
+          format: uuid
+          description: Reserved (multi-campus, 11-future-hooks). Absent or null until a tenant has campuses.
         state:
           $ref: '#/components/schemas/DisplayState'
         online:
