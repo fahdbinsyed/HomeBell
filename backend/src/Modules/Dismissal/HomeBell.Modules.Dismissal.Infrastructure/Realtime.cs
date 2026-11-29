@@ -315,6 +315,25 @@ internal sealed class SessionRevocationNotifier(IHubContext<GuardianHub> guardia
     }
 }
 
+/// <summary><c>guardian.access.changed</c> to every device of that user (the app refreshes /me/children).</summary>
+internal sealed class GuardianAccessNotifier(IHubContext<GuardianHub> guardian, IClock clock, ILogger<GuardianAccessNotifier> logger) : HomeBell.Modules.Guardians.Contracts.IGuardianAccessNotifier
+{
+    public async Task AccessChangedAsync(HomeBell.Modules.Guardians.Contracts.GuardianAccessChange change, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var e = new EventEnvelope(Guid.CreateVersion7(), "guardian.access.changed", change.TenantId, null, null, clock.UtcNow,
+                new { tenantId = change.TenantId, guardianId = change.GuardianId, state = change.State, reasonCode = change.ReasonCode });
+            await guardian.Clients.Group(RealtimeGroups.User(change.UserId)).SendAsync("event", e, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Best effort: the app sees the new state on its next /me/children call.
+            logger.LogWarning(ex, "guardian.access.changed publish failed");
+        }
+    }
+}
+
 public sealed record RealtimeTicketRequest(string? Hub);
 
 public sealed record RealtimeTicketDto(string Ticket, DateTimeOffset ExpiresAt, string HubUrl);

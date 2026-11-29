@@ -109,6 +109,12 @@ public interface IUnitOfWork
     Task<T> ExecuteAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken);
 
     Task ExecuteAsync(Func<CancellationToken, Task> work, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Runs <paramref name="callback"/> after the current (outermost) transaction commits; dropped if it rolls back.
+    /// Must be called inside <see cref="ExecuteAsync{T}"/>. For side effects such as realtime events.
+    /// </summary>
+    void AfterCommit(Func<CancellationToken, Task> callback);
 }
 
 /// <summary>Stores Idempotency-Key results for 24 h (Redis fast path, PostgreSQL durable).</summary>

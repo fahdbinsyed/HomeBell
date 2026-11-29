@@ -127,6 +127,35 @@ public sealed class BillingTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Primary_buys_a_seat_from_a_limited_device_conflict_session()
+    {
+        var school = await SchoolTestData.NewSchoolAsync(factory);
+        using var admin = school.Admin;
+        var phone = TestData.NewPhone();
+        await SchoolTestData.StudentAsync(school, await SchoolTestData.ClassAsync(school), "Amira", phone);
+        var (first, _) = await TestData.GuardianSignInAsync(factory, phone);
+        using var a = first;
+
+        // Same account on a second phone: device conflict, then a purchase-only session (ADR-0009).
+        var (second, verify) = await TestData.GuardianSignInAsync(factory, phone);
+        using var b = second;
+        Assert.Equal("device_conflict", verify["outcome"].GetString());
+        var limited = await second.PostAsync("/v1/auth/device-conflict/limited-session", new { conflictToken = verify["conflict"].GetProperty("conflictToken").GetString() });
+        Assert.Equal(200, limited.Status);
+        second.BearerToken = limited["accessToken"].GetString();
+        Assert.Equal(403, (await second.GetAsync("/v1/me/children")).Status);
+
+        var intent = await IntentAsync(second, school, "google_play");
+        Assert.Equal(201, intent.Status);
+        var done = await CompleteAsync(second, intent["intentId"].GetGuid(), $"play-{Guid.NewGuid():N}");
+        Assert.Equal("verified", done["state"].GetString());
+        var seatId = done["seat"].GetProperty("id").GetGuid();
+
+        // The seat belongs to the account: the first (still active) device sees it.
+        Assert.Equal("available", await SeatStateAsync(first, school, seatId));
+    }
+
+    [Fact]
     public async Task Expired_open_intent_is_refused_and_real_verifiers_fail_closed_without_configuration()
     {
         var (school, primary, _, _) = await SetupAsync();

@@ -292,7 +292,8 @@ internal static class GuardianEndpoints
     }
 
     private static void MapStateChange(RouteGroupBuilder g, string verb, string permission, string[] from, string action, Action<Guardian, string, DateTimeOffset> apply) =>
-        g.MapPost($"/{{guardianId:guid}}/{verb}", async (Guid tenantId, Guid guardianId, GuardianStateChangeRequest b, GuardiansDbContext db, GuardianViews views, IAuditWriter audit, IClock clock, CancellationToken ct) =>
+        g.MapPost($"/{{guardianId:guid}}/{verb}", async (Guid tenantId, Guid guardianId, GuardianStateChangeRequest b, GuardiansDbContext db, GuardianViews views, Licensing licensing,
+            IUnitOfWork uow, IAuditWriter audit, IClock clock, CancellationToken ct) =>
         {
             new Validator().Required("reason", b.Reason).MinLength("reason", b.Reason?.Trim(), 3).MaxLength("reason", b.Reason, 500).MaxLength("note", b.Note, 2000).ThrowIfInvalid();
             var guardian = await Find(db, guardianId, ct);
@@ -301,9 +302,13 @@ internal static class GuardianEndpoints
                 throw Problem.Of(ErrorCodes.Conflict, $"Guardian is {guardian.State}.", new Dictionary<string, object?> { ["currentState"] = guardian.State });
             }
 
-            apply(guardian, b.Reason!.Trim(), clock.UtcNow);
-            audit.Write(new AuditEntry(action, AuditOutcome.Success, "guardian", guardian.Id.ToString(), Data: new Dictionary<string, object?> { ["reason"] = b.Reason, ["note"] = b.Note }));
-            await db.SaveChangesAsync(ct);
+            await uow.ExecuteAsync(async t =>
+            {
+                apply(guardian, b.Reason!.Trim(), clock.UtcNow);
+                audit.Write(new AuditEntry(action, AuditOutcome.Success, "guardian", guardian.Id.ToString(), Data: new Dictionary<string, object?> { ["reason"] = b.Reason, ["note"] = b.Note }));
+                await db.SaveChangesAsync(t);
+                licensing.AccessChanged(guardian, $"school_{verb}");
+            }, ct);
             return await views.BuildAsync(tenantId, guardian, ct);
         }).RequireTenantPermission(permission, isWrite: true);
 

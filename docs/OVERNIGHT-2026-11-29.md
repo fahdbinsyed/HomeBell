@@ -111,9 +111,15 @@ slices if you are happy with them.
     seat and end the delegate's access; replays are no-ops. Tests: `BillingTests` (2).
   - Real store verification: Google fails closed (no service account yet). Apple JWS chain check is
     built but untried on sandbox, and revocation (OCSP) is not checked.
-  - Known gaps: redeem does not replay through idempotency (on purpose: tokens are not stored); revoke
-    sends no `guardian.access.changed` realtime event; `lastPickupAt` is null; display price is unset;
-    buying from a limited (device-conflict) session has no test.
+  - Known gaps: redeem does not replay through idempotency (on purpose: tokens are not stored);
+    display price is unset.
+  - Closed later the same day:
+    - `guardian.access.changed` now goes to the guardian's devices when access changes: revoke,
+      expiry (validity end, one-time use, store refund) and school block / unblock / deactivate /
+      reactivate. It is sent after commit through a new `IUnitOfWork.AfterCommit` hook.
+    - `lastPickupAt` is recorded when a guardian acknowledges a pickup (migration
+      `GuardianLastPickup`).
+    - Buying from a limited (device-conflict) session is tested in `BillingTests`.
 - **Phase 7, code part**:
   - Push outbox: `IPushSender` (logging sender for now), `PushWorker` claims committed notifications
     with `SKIP LOCKED` (at most once), drops dead tokens, skips notifications older than 30 minutes.

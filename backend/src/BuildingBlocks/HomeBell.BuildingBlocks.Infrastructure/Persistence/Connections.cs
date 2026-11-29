@@ -44,6 +44,9 @@ public sealed class ConnectionScope : IAsyncDisposable
 
     public NpgsqlTransaction? Transaction { get; internal set; }
 
+    /// <summary>Callbacks to run once <see cref="Transaction"/> commits.</summary>
+    internal List<Func<CancellationToken, Task>> AfterCommit { get; } = [];
+
     /// <summary>Contexts that joined <see cref="Transaction"/>; released when it completes.</summary>
     internal List<Microsoft.EntityFrameworkCore.DbContext> Enlisted { get; } = [];
 
@@ -146,8 +149,19 @@ public sealed class TenantSessionInterceptor(ITenantContext tenant, ConnectionSc
 }
 
 /// <summary>Begins one transaction on the shared connection; module DbContexts enlist in it on SaveChanges.</summary>
-public sealed class UnitOfWork(ConnectionScope scope) : IUnitOfWork
+public sealed class UnitOfWork(ConnectionScope scope, Microsoft.Extensions.Logging.ILogger<UnitOfWork> logger) : IUnitOfWork
 {
+    public void AfterCommit(Func<CancellationToken, Task> callback)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+        if (scope.Transaction is null)
+        {
+            throw new InvalidOperationException("AfterCommit needs an active unit of work.");
+        }
+
+        scope.AfterCommit.Add(callback);
+    }
+
     public async Task<T> ExecuteAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(work);
@@ -164,14 +178,16 @@ public sealed class UnitOfWork(ConnectionScope scope) : IUnitOfWork
 
         await using var tx = await scope.Connection.BeginTransactionAsync(cancellationToken);
         scope.Transaction = tx;
+        scope.AfterCommit.Clear();
+        T result;
         try
         {
-            var result = await work(cancellationToken);
+            result = await work(cancellationToken);
             await tx.CommitAsync(cancellationToken);
-            return result;
         }
         catch
         {
+            scope.AfterCommit.Clear();
             await tx.RollbackAsync(CancellationToken.None);
             scope.AppliedTenantVersion = -1; // set_config inside the rolled-back tx is undone
             throw;
@@ -187,6 +203,23 @@ public sealed class UnitOfWork(ConnectionScope scope) : IUnitOfWork
 
             scope.Enlisted.Clear();
         }
+
+        var callbacks = scope.AfterCommit.ToList();
+        scope.AfterCommit.Clear();
+        foreach (var callback in callbacks)
+        {
+            try
+            {
+                await callback(cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // The work is committed; a failed side effect must not turn the request into an error.
+                Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(logger, ex, "After-commit callback failed");
+            }
+        }
+
+        return result;
     }
 
     public Task ExecuteAsync(Func<CancellationToken, Task> work, CancellationToken cancellationToken) =>

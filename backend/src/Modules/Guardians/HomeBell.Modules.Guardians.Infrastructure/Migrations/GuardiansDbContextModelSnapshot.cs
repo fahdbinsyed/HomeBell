@@ -156,6 +156,10 @@ namespace HomeBell.Modules.Guardians.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_active_at");
 
+                    b.Property<DateTimeOffset?>("LastPickupAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_pickup_at");
+
                     b.Property<DateTimeOffset?>("LastWelcomeSentAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_welcome_sent_at");

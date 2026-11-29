@@ -69,6 +69,8 @@ internal sealed class Licensing(
     IKeyedHasher hasher,
     IAuditWriter audit,
     INotifier notifier,
+    IGuardianAccessNotifier accessNotifier,
+    IUnitOfWork uow,
     IClock clock)
 {
     private const string Alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -198,7 +200,7 @@ internal sealed class Licensing(
                 Validity(g),
                 g.LicenseSeatId ?? Guid.Empty,
                 inv is null ? null : new InvitationStatusDto(inv.Id, inv.EffectiveState(now), inv.ExpiresAt, inv.CreatedAt, inv.RedeemedAt),
-                g.ActivatedAt, null);
+                g.ActivatedAt, g.LastPickupAt);
         }).ToList();
     }
 
@@ -301,8 +303,9 @@ internal sealed class Licensing(
     }
 
     /// <summary>The delegate's access ended (revoked, expired, refunded): close pending invitations and return the seat.</summary>
-    public async Task EndAccessAsync(Guardian g, bool returnSeat, DateTimeOffset now, CancellationToken ct)
+    public async Task EndAccessAsync(Guardian g, bool returnSeat, string reasonCode, DateTimeOffset now, CancellationToken ct)
     {
+        AccessChanged(g, reasonCode);
         foreach (var inv in await db.Invitations.Where(i => i.GuardianId == g.Id && i.State == InvitationState.Pending).ToListAsync(ct))
         {
             inv.Revoke();
@@ -312,6 +315,13 @@ internal sealed class Licensing(
         {
             seat.Return(now);
         }
+    }
+
+    /// <summary>Queues <c>guardian.access.changed</c> for after the current unit of work commits.</summary>
+    public void AccessChanged(Guardian g, string? reasonCode)
+    {
+        var change = new GuardianAccessChange(g.TenantId, g.Id, g.UserId, g.State, reasonCode);
+        uow.AfterCommit(ct => accessNotifier.AccessChangedAsync(change, ct));
     }
 
     public async Task NotifyRedeemedAsync(Guardian g, Guardian owner, CancellationToken ct) =>
@@ -369,7 +379,7 @@ internal sealed class LicenseSeats(GuardiansDbContext db, ITenantContext tenant,
             && g.State is GuardianState.Active or GuardianState.PendingActivation)
         {
             g.Expire("Store purchase refunded", now);
-            await licensing.EndAccessAsync(g, returnSeat: false, now, cancellationToken);
+            await licensing.EndAccessAsync(g, returnSeat: false, "store_refunded", now, cancellationToken);
         }
 
         audit.Write(new AuditEntry(AuditAction.SeatVoided, AuditOutcome.Success, "license_seat", seat.Id.ToString(), reason,
@@ -457,14 +467,21 @@ internal sealed class GuardianAccessEvents(GuardiansDbContext db, ITenantContext
     {
         using var _ = tenant.Scope(tenantId);
         var g = await db.Guardians.FirstOrDefaultAsync(x => x.Id == guardianId, cancellationToken);
-        if (g is null || g.ValidityMode != LicenseValidityMode.OneTime || g.State != GuardianState.Active)
+        if (g is null)
         {
             return;
         }
 
         var now = clock.UtcNow;
+        g.RecordPickup(now);
+        if (g.ValidityMode != LicenseValidityMode.OneTime || g.State != GuardianState.Active)
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            return;
+        }
+
         g.Expire("One-time access used", now);
-        await licensing.EndAccessAsync(g, returnSeat: true, now, cancellationToken);
+        await licensing.EndAccessAsync(g, returnSeat: true, "one_time_used", now, cancellationToken);
         audit.Write(new AuditEntry(AuditAction.GuardianUpdated, AuditOutcome.Success, "guardian", g.Id.ToString(), "one_time_used", TenantId: tenantId));
         await db.SaveChangesAsync(cancellationToken);
     }
@@ -476,7 +493,7 @@ public interface IGuardianExpirySweep
     Task<int> SweepAsync(CancellationToken cancellationToken);
 }
 
-internal sealed class GuardianExpirySweep(GuardiansDbContext db, ITenantContext tenant, Licensing licensing, IAuditWriter audit, IClock clock) : IGuardianExpirySweep
+internal sealed class GuardianExpirySweep(GuardiansDbContext db, ITenantContext tenant, Licensing licensing, IAuditWriter audit, IUnitOfWork uow, IClock clock) : IGuardianExpirySweep
 {
     public async Task<int> SweepAsync(CancellationToken cancellationToken)
     {
@@ -495,19 +512,22 @@ internal sealed class GuardianExpirySweep(GuardiansDbContext db, ITenantContext 
         {
             using var _ = tenant.Scope(tenantId);
             db.ChangeTracker.Clear();
-            var g = await db.Guardians.FirstOrDefaultAsync(x => x.Id == id && x.State == GuardianState.Active, cancellationToken);
-            if (g is null)
-            {
-                continue;
-            }
-
-            g.Expire("Access period ended", now);
-            await licensing.EndAccessAsync(g, returnSeat: true, now, cancellationToken);
-            audit.Write(new AuditEntry(AuditAction.GuardianUpdated, AuditOutcome.Success, "guardian", g.Id.ToString(), "validity_ended", TenantId: tenantId));
             try
             {
-                await db.SaveChangesAsync(cancellationToken);
-                changed++;
+                changed += await uow.ExecuteAsync(async t =>
+                {
+                    var g = await db.Guardians.FirstOrDefaultAsync(x => x.Id == id && x.State == GuardianState.Active, t);
+                    if (g is null)
+                    {
+                        return 0;
+                    }
+
+                    g.Expire("Access period ended", now);
+                    await licensing.EndAccessAsync(g, returnSeat: true, "validity_ended", now, t);
+                    audit.Write(new AuditEntry(AuditAction.GuardianUpdated, AuditOutcome.Success, "guardian", g.Id.ToString(), "validity_ended", TenantId: tenantId));
+                    await db.SaveChangesAsync(t);
+                    return 1;
+                }, cancellationToken);
             }
             catch (DbUpdateConcurrencyException)
             {
@@ -633,7 +653,7 @@ internal static class LicensingEndpoints
         }).RequireGuardian();
 
         me.MapPost("/guardians/{guardianId:guid}/revoke", async (Guid guardianId, ICurrentActor actor, Licensing licensing, GuardiansDbContext db, ITenantContext tenant,
-            IAuditWriter audit, IClock clock, CancellationToken ct) =>
+            IAuditWriter audit, IUnitOfWork uow, IClock clock, CancellationToken ct) =>
         {
             var (g, _) = await licensing.ManagedAsync(actor.Id!.Value, guardianId, ct);
             if (g.State == GuardianState.Revoked)
@@ -644,10 +664,13 @@ internal static class LicensingEndpoints
             var now = clock.UtcNow;
             using var _ = tenant.Scope(g.TenantId);
             var hadAccess = g.State is GuardianState.Active or GuardianState.PendingActivation;
-            g.Revoke("Revoked by primary guardian", now);
-            await licensing.EndAccessAsync(g, returnSeat: hadAccess, now, ct);
-            audit.Write(new AuditEntry(AuditAction.GuardianRevoked, AuditOutcome.Success, "guardian", g.Id.ToString(), "revoked_by_primary", TenantId: g.TenantId));
-            await db.SaveChangesAsync(ct);
+            await uow.ExecuteAsync(async t =>
+            {
+                g.Revoke("Revoked by primary guardian", now);
+                await licensing.EndAccessAsync(g, returnSeat: hadAccess, "revoked_by_primary", now, t);
+                audit.Write(new AuditEntry(AuditAction.GuardianRevoked, AuditOutcome.Success, "guardian", g.Id.ToString(), "revoked_by_primary", TenantId: g.TenantId));
+                await db.SaveChangesAsync(t);
+            }, ct);
             return (await licensing.ViewsAsync(g.TenantId, [g], ct))[0];
         }).RequireGuardian();
 

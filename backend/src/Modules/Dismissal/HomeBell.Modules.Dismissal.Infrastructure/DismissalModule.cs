@@ -46,6 +46,7 @@ public sealed class DismissalModule : IModule
         services.AddScoped<PickupEngine>();
         services.AddScoped<RealtimeOutbox>();
         services.AddScoped<HomeBell.Modules.Identity.Contracts.ISessionRevocationNotifier, SessionRevocationNotifier>();
+        services.AddScoped<HomeBell.Modules.Guardians.Contracts.IGuardianAccessNotifier, GuardianAccessNotifier>();
         services.AddScoped<DisplayAuthenticator>();
         services.AddScoped<IPickupTimeoutSweep, PickupTimeoutSweeper>();
         services.AddScoped<IPickupStats, PickupStats>();

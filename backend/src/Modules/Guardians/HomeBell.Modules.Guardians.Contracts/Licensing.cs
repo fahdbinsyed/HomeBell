@@ -1,5 +1,14 @@
 namespace HomeBell.Modules.Guardians.Contracts;
 
+/// <summary>A guardian's access in one school changed (realtime <c>guardian.access.changed</c> to that user's devices).</summary>
+public sealed record GuardianAccessChange(Guid TenantId, Guid GuardianId, Guid UserId, string State, string? ReasonCode);
+
+/// <summary>Implemented by Dismissal (realtime). Called after commit only.</summary>
+public interface IGuardianAccessNotifier
+{
+    Task AccessChangedAsync(GuardianAccessChange change, CancellationToken cancellationToken);
+}
+
 /// <summary>Contract LicenseSeat (ADR-0011); also the wire shape of the seat in purchase results.</summary>
 public sealed record LicenseSeatInfo(Guid Id, Guid TenantId, Guid OwnerGuardianId, string Source, string State, DateTimeOffset TermEndsAt,
     int ReassignmentsUsed, int ReassignmentsLimit, Guid? AssignedGuardianId, DateTimeOffset CreatedAt);

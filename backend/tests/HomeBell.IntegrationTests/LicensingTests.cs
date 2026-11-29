@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using HomeBell.IntegrationTests.Infrastructure;
 using HomeBell.Modules.Guardians.Infrastructure;
+using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
@@ -62,6 +63,30 @@ public sealed class LicensingTests(ApiFactory factory)
         return (api, redeemed);
     }
 
+    /// <summary>Guardian hub connection that collects guardian.access.changed events.</summary>
+    private async Task<(HubConnection Hub, TaskCompletionSource<JsonElement> Changed)> AccessEventsAsync(string accessToken)
+    {
+        var server = factory.Server;
+        var hub = new HubConnectionBuilder()
+            .WithUrl($"{server.BaseAddress}hubs/guardian?access_token={Uri.EscapeDataString(accessToken)}", o =>
+            {
+                o.Transports = Microsoft.AspNetCore.Http.Connections.HttpTransportType.WebSockets;
+                o.SkipNegotiation = true;
+                o.WebSocketFactory = async (ctx, ct) => await server.CreateWebSocketClient().ConnectAsync(ctx.Uri, ct);
+            })
+            .Build();
+        var changed = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
+        hub.On<JsonElement>("event", e =>
+        {
+            if (e.GetProperty("type").GetString() == "guardian.access.changed")
+            {
+                changed.TrySetResult(e);
+            }
+        });
+        await hub.StartAsync();
+        return (hub, changed);
+    }
+
     private async Task<JsonElement> DelegateAsync(School s, Guid guardianId)
     {
         var list = await s.Primary.GetAsync("/v1/me/guardians", $"/v1/me/guardians?tenantId={s.Value.TenantId}");
@@ -74,6 +99,33 @@ public sealed class LicensingTests(ApiFactory factory)
         var seats = await s.Primary.GetAsync("/v1/me/license-seats", $"/v1/me/license-seats?tenantId={s.Value.TenantId}");
         Assert.Equal(200, seats.Status);
         return seats["items"].EnumerateArray().Single(x => x.GetProperty("id").GetGuid() == seatId);
+    }
+
+    [Fact]
+    public async Task Revoking_a_delegate_sends_access_changed_to_their_device()
+    {
+        var s = await SetupAsync();
+        using var admin = s.Value.Admin;
+        using var primary = s.Primary;
+        var granted = await admin.PostAsync("/v1/t/{tenantId}/license-seats/grants", new { primaryGuardianId = s.PrimaryGuardianId, count = 1, note = "Driver" },
+            s.Value.P("/license-seats/grants"), PlatformTestData.Idem());
+        var seatId = granted["items"][0].GetProperty("id").GetGuid();
+        var phone = TestData.NewPhone();
+        var invited = await InviteAsync(s, seatId, phone, new { mode = "permanent" });
+        var delegateId = invited["guardian"].GetProperty("guardianId").GetGuid();
+        var (delegateClient, _) = await RedeemAsync(invited["code"].GetString()!, phone);
+        using var d = delegateClient;
+
+        var (events, accessChanged) = await AccessEventsAsync(delegateClient.BearerToken!);
+        await using var _hub = events;
+        Assert.Equal(200, (await primary.PostAsync("/v1/me/guardians/{guardianId}/revoke", null, $"/v1/me/guardians/{delegateId}/revoke")).Status);
+
+        var e = await accessChanged.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(s.Value.TenantId, e.GetProperty("tenantId").GetGuid());
+        var data = e.GetProperty("data");
+        Assert.Equal(delegateId, data.GetProperty("guardianId").GetGuid());
+        Assert.Equal("revoked", data.GetProperty("state").GetString());
+        Assert.Equal("revoked_by_primary", data.GetProperty("reasonCode").GetString());
     }
 
     [Fact]
@@ -143,12 +195,21 @@ public sealed class LicensingTests(ApiFactory factory)
         Assert.NotEqual(JsonValueKind.Null, view.GetProperty("validity").GetProperty("validUntil").ValueKind);
 
         // one_time: the first acknowledged pickup ends access and returns the seat.
+        Assert.Equal(JsonValueKind.Null, view.GetProperty("lastPickupAt").ValueKind);
+        var (events, accessChanged) = await AccessEventsAsync(probe.BearerToken!);
+        await using var _hub = events;
         var created = await probe.PostAsync("/v1/me/pickup-requests", new { tenantId = s.Value.TenantId, studentIds = new[] { s.StudentId } }, headers: PlatformTestData.Idem());
         Assert.Equal(201, created.Status);
         var requestId = created["created"][0].GetProperty("id").GetGuid();
         var ack = await probe.PostAsync("/v1/me/pickup-requests/{requestId}/acknowledge", null, $"/v1/me/pickup-requests/{requestId}/acknowledge", PlatformTestData.Idem());
         Assert.Equal(200, ack.Status);
-        Assert.Equal("expired", (await DelegateAsync(s, delegateId)).GetProperty("state").GetString());
+        var expired = await DelegateAsync(s, delegateId);
+        Assert.Equal("expired", expired.GetProperty("state").GetString());
+        Assert.Equal(JsonValueKind.String, expired.GetProperty("lastPickupAt").ValueKind);
+        var pushed = (await accessChanged.Task.WaitAsync(TimeSpan.FromSeconds(10))).GetProperty("data");
+        Assert.Equal(delegateId, pushed.GetProperty("guardianId").GetGuid());
+        Assert.Equal("expired", pushed.GetProperty("state").GetString());
+        Assert.Equal("one_time_used", pushed.GetProperty("reasonCode").GetString());
         var seat = await SeatAsync(s, seats[0]);
         Assert.Equal("available", seat.GetProperty("state").GetString());
         Assert.Equal(1, seat.GetProperty("reassignmentsUsed").GetInt32());

@@ -47,6 +47,9 @@ public sealed class Guardian : AggregateRoot, ITenantOwned
 
     public DateTimeOffset? ActivatedAt { get; private set; }
 
+    /// <summary>Last pickup this guardian acknowledged (shown to the primary guardian for delegates).</summary>
+    public DateTimeOffset? LastPickupAt { get; private set; }
+
     public DateTimeOffset? LastActiveAt { get; set; }
 
     public DateTimeOffset? ValidUntil { get; set; }
@@ -129,6 +132,8 @@ public sealed class Guardian : AggregateRoot, ITenantOwned
         State == GuardianState.Active && ValidUntil is { } until && until <= now ? GuardianState.Expired : State;
 
     public void Expire(string reason, DateTimeOffset at) => SetState(GuardianState.Expired, reason, at);
+
+    public void RecordPickup(DateTimeOffset at) => LastPickupAt = LastPickupAt is { } last && last > at ? last : at;
 
     public void Revoke(string reason, DateTimeOffset at) => SetState(GuardianState.Revoked, reason, at);
 
