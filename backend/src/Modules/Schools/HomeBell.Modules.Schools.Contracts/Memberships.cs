@@ -18,7 +18,7 @@ public interface ISchoolStats
 
     Task<IReadOnlyDictionary<Guid, int>> ActiveStudentsByTenantAsync(CancellationToken cancellationToken);
 
-    /// <summary>Active display screens (displays arrive in Phase 4; 0 until then).</summary>
+    /// <summary>Paired (not revoked) display screens.</summary>
     Task<int> ActiveDisplaysAsync(Guid tenantId, CancellationToken cancellationToken);
 }
 
@@ -57,9 +57,48 @@ public interface IStaffInvitationRedemption
 public sealed record DismissalWindowInfo(int IsoDayOfWeek, TimeOnly OpensAt, TimeOnly ClosesAt);
 
 /// <summary>The parts of TenantSettings other modules act on (pickup eligibility, branding in the guardian app).</summary>
-public sealed record SchoolSettingsInfo(IReadOnlyList<DismissalWindowInfo> Windows, bool LocationRuleEnabled, string? LogoUrl, string? PrimaryColor);
+public sealed record SchoolSettingsInfo(IReadOnlyList<DismissalWindowInfo> Windows, bool LocationRuleEnabled, string? LogoUrl, string? PrimaryColor)
+{
+    public string SchoolName { get; init; } = "School";
+
+    public bool SentOutStepEnabled { get; init; }
+
+    public int SentOutReminderMinutes { get; init; } = 5;
+
+    public int SentOutExceptionMinutes { get; init; } = 15;
+
+    public int RequestedStaleMinutes { get; init; } = 10;
+
+    /// <summary>Tenant-local time after which open requests of the day become exceptions.</summary>
+    public TimeOnly EndOfDayTime { get; init; } = new(17, 0);
+
+    public double? LocationCenterLat { get; init; }
+
+    public double? LocationCenterLng { get; init; }
+
+    public int LocationRadiusMeters { get; init; } = 300;
+
+    public int LocationMaxAccuracyMeters { get; init; } = 100;
+
+    /// <summary>DisplayNameFormat (first_name_last_initial | first_name | initials).</summary>
+    public string DisplayNameFormat { get; init; } = "first_name_last_initial";
+
+    public bool DisplayShowClass { get; init; } = true;
+
+    public bool DisplayShowSection { get; init; }
+
+    public string DisplayTheme { get; init; } = "auto";
+}
 
 public interface ISchoolSettingsReader
 {
     Task<SchoolSettingsInfo> GetAsync(Guid tenantId, CancellationToken cancellationToken);
+}
+
+public sealed record ClassLabelInfo(Guid ClassId, string ClassName, int SortOrder, IReadOnlyList<string> SectionNames);
+
+/// <summary>The school's classes and sections in display order (TV board columns).</summary>
+public interface ISchoolClassDirectory
+{
+    Task<IReadOnlyList<ClassLabelInfo>> ListAsync(Guid tenantId, CancellationToken cancellationToken);
 }

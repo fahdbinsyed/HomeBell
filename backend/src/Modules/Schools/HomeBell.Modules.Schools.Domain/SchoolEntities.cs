@@ -3,6 +3,29 @@ using HomeBell.BuildingBlocks.Domain.Contract;
 
 namespace HomeBell.Modules.Schools.Domain;
 
+/// <summary>Future hook (multi-campus): a tenant's campus. No endpoints in the MVP; every tenant is one campus until a campus row exists.</summary>
+public sealed class Campus : AggregateRoot, ITenantOwned
+{
+    private Campus()
+        : base(Guid.Empty)
+    {
+    }
+
+    public Campus(Guid id, Guid tenantId, string name, DateTimeOffset createdAt)
+        : base(id)
+    {
+        TenantId = tenantId;
+        Name = name;
+        CreatedAt = createdAt;
+    }
+
+    public Guid TenantId { get; private set; }
+
+    public string Name { get; private set; } = string.Empty;
+
+    public DateTimeOffset CreatedAt { get; private set; }
+}
+
 public sealed class SchoolClass : AggregateRoot, ITenantOwned
 {
     private SchoolClass()
@@ -98,6 +121,9 @@ public sealed class Student : AggregateRoot, ITenantOwned
     public Guid ClassId { get; set; }
 
     public Guid? SectionId { get; set; }
+
+    /// <summary>Future hook (multi-campus): null while a tenant has one campus.</summary>
+    public Guid? CampusId { get; private set; }
 
     /// <summary>Contract StudentStatus.</summary>
     public string Status { get; private set; } = StudentStatus.Active;

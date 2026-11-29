@@ -117,6 +117,96 @@ namespace HomeBell.Modules.Identity.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("HomeBell.Modules.Identity.Domain.ConsumedToken", b =>
+                {
+                    b.Property<string>("Nonce")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("nonce");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("purpose");
+
+                    b.HasKey("Nonce")
+                        .HasName("pk_consumed_token");
+
+                    b.HasIndex("At")
+                        .HasDatabaseName("ix_consumed_token_at");
+
+                    b.ToTable("consumed_token", "identity");
+                });
+
+            modelBuilder.Entity("HomeBell.Modules.Identity.Domain.CooldownOverride", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<Guid?>("GrantedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("granted_by_id");
+
+                    b.Property<string>("GrantedByName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("granted_by_name");
+
+                    b.Property<string>("GrantedByType")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("granted_by_type");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset?>("UsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("used_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cooldown_override");
+
+                    b.HasIndex("UserId", "CreatedAt")
+                        .HasDatabaseName("ix_cooldown_override_user_id_created_at");
+
+                    b.ToTable("cooldown_override", "identity");
+                });
+
             modelBuilder.Entity("HomeBell.Modules.Identity.Domain.DeviceRegistration", b =>
                 {
                     b.Property<Guid>("Id")
@@ -133,6 +223,11 @@ namespace HomeBell.Modules.Identity.Infrastructure.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("app_version");
+
+                    b.Property<string>("AttestationStatus")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("attestation_status");
 
                     b.Property<Guid>("InstallId")
                         .HasColumnType("uuid")
@@ -160,6 +255,11 @@ namespace HomeBell.Modules.Identity.Infrastructure.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("platform");
 
+                    b.Property<string>("PublicKey")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("public_key");
+
                     b.Property<string>("State")
                         .IsRequired()
                         .HasMaxLength(24)
@@ -182,6 +282,45 @@ namespace HomeBell.Modules.Identity.Infrastructure.Migrations
                         .HasDatabaseName("ix_device_registration_user_id_install_id");
 
                     b.ToTable("device_registration", "identity");
+                });
+
+            modelBuilder.Entity("HomeBell.Modules.Identity.Domain.DeviceTransfer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid?>("FromDeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("from_device_id");
+
+                    b.Property<Guid?>("OverrideId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("override_id");
+
+                    b.Property<Guid>("ToDeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("to_device_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_device_transfer");
+
+                    b.HasIndex("At")
+                        .HasDatabaseName("ix_device_transfer_at");
+
+                    b.HasIndex("UserId", "At")
+                        .HasDatabaseName("ix_device_transfer_user_id_at");
+
+                    b.ToTable("device_transfer", "identity");
                 });
 
             modelBuilder.Entity("HomeBell.Modules.Identity.Domain.MfaFactor", b =>

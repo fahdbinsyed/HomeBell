@@ -31,6 +31,9 @@ public sealed record GuardianLinkSummaryInfo(Guid GuardianId, string FullName, s
 
 public sealed record StudentGuardians(GuardianLinkSummaryInfo? Primary, int Count);
 
+/// <summary>A guardian linked to a student, with the account behind it (pickups: notifications, acknowledgment).</summary>
+public sealed record LinkedGuardianInfo(Guid GuardianId, Guid UserId, string FullName, string Kind, string State, DateTimeOffset? ValidUntil, string Relationship, bool IsPrimary);
+
 /// <summary>Guardian ↔ student links, for the Schools module's student views and student creation.</summary>
 public interface IGuardianLinks
 {
@@ -48,4 +51,18 @@ public interface IGuardianLinks
     Task<bool> HasPrimaryAsync(Guid tenantId, Guid studentId, CancellationToken cancellationToken);
 
     Task<bool> GuardianExistsAsync(Guid tenantId, string phone, CancellationToken cancellationToken);
+
+    /// <summary>Every guardian currently linked to the student (any state), with user ids.</summary>
+    Task<IReadOnlyList<LinkedGuardianInfo>> LinkedGuardiansAsync(Guid tenantId, Guid studentId, CancellationToken cancellationToken);
+
+    /// <summary>Students linked to any of the given guardian profiles (cross-tenant, for the guardian's own views).</summary>
+    Task<IReadOnlyList<(Guid TenantId, Guid StudentId, Guid GuardianId)>> StudentsOfGuardiansAsync(IReadOnlyCollection<Guid> guardianIds, CancellationToken cancellationToken);
+}
+
+public sealed record GuardianRosterEntry(Guid GuardianId, Guid UserId, string FullName, string Kind, string State, DateTimeOffset? LastActiveAt);
+
+/// <summary>All guardians of a school, for reports (Dismissal).</summary>
+public interface IGuardianRoster
+{
+    Task<IReadOnlyList<GuardianRosterEntry>> ListAsync(Guid tenantId, string? kind, CancellationToken cancellationToken);
 }

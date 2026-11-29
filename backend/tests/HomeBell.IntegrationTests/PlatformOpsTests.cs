@@ -67,6 +67,12 @@ public sealed class PlatformOpsTests(ApiFactory factory)
         var me = await support.GetAsync("/v1/auth/me");
         Assert.Equal("support", me["session"].GetProperty("kind").GetString());
         Assert.Equal(TestData.Greenfield, me["session"].GetProperty("supportTenantId").GetGuid());
+        // The school app finds the school through memberships: one read-only entry for the supported school.
+        var membership = Assert.Single(me["memberships"].EnumerateArray());
+        Assert.Equal(TestData.Greenfield, membership.GetProperty("tenantId").GetGuid());
+        var perms = membership.GetProperty("permissions").EnumerateArray().Select(x => x.GetString()).ToList();
+        Assert.Contains("school.queue.read", perms);
+        Assert.DoesNotContain(perms, x => x!.EndsWith(".write", StringComparison.Ordinal));
 
         var listed = await api.GetAsync("/v1/platform/support-sessions", $"/v1/platform/support-sessions?tenantId={TestData.Greenfield}");
         Assert.Contains(listed["items"].EnumerateArray(), s => s.GetProperty("id").GetGuid() == created["id"].GetGuid());

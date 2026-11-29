@@ -6,6 +6,7 @@ using HomeBell.BuildingBlocks.Domain.Contract;
 using HomeBell.BuildingBlocks.Infrastructure;
 using HomeBell.BuildingBlocks.Infrastructure.Http;
 using HomeBell.BuildingBlocks.Infrastructure.Security;
+using HomeBell.Modules.Dismissal.Contracts;
 using HomeBell.Modules.Guardians.Contracts;
 using HomeBell.Modules.Platform.Contracts;
 using HomeBell.Modules.Schools.Domain;
@@ -96,20 +97,24 @@ internal static partial class SchoolEndpoints
     {
         var t = endpoints.MapGroup(T);
 
-        t.MapGet("/overview", async (Guid tenantId, SchoolsDbContext db, IGuardianStats guardians, ITenantDirectory tenants, IClock clock, CancellationToken ct) =>
+        t.MapGet("/overview", async (Guid tenantId, DateOnly? queueDate, SchoolsDbContext db, IGuardianStats guardians, IPickupStats pickups, IDisplayStats displays,
+            ITenantDirectory tenants, IClock clock, CancellationToken ct) =>
         {
             var info = await tenants.FindAsync(tenantId, ct);
+            var date = queueDate ?? TodayIn(info?.Timezone, clock.UtcNow);
             var students = await db.Students.AsNoTracking().GroupBy(s => new { s.Status, s.DismissalEligibility }).Select(g => new { g.Key.Status, g.Key.DismissalEligibility, Count = g.Count() }).ToListAsync(ct);
             var g = await guardians.CountsAsync(tenantId, ct);
+            var r = await pickups.CountsAsync(tenantId, date, ct);
+            var d = await displays.CountsAsync(tenantId, ct);
             return new DashboardOverviewDto(
-                TodayIn(info?.Timezone, clock.UtcNow),
-                new RequestCountsDto(0, 0, 0, 0, 0, 0, 0), 0, null, // the live queue arrives in Phase 4
+                date,
+                new RequestCountsDto(r.Total, r.Requested, r.SentOut, r.Acknowledged, r.Cancelled, r.Exception, r.Resolved), r.Unresolved, r.MedianMinutesToAcknowledge,
                 new StudentCountsDto(
                     students.Where(s => s.Status == StudentStatus.Active).Sum(s => s.Count),
                     students.Where(s => s.Status == StudentStatus.Inactive).Sum(s => s.Count),
                     students.Where(s => s.Status == StudentStatus.Active && s.DismissalEligibility == DismissalEligibility.Hold).Sum(s => s.Count)),
                 new GuardianCountsDto(g.PrimaryActive, g.PrimaryPending, g.Blocked, g.Deactivated, g.AdditionalActive),
-                new DisplayCountsDto(0, 0), 0, 0, clock.UtcNow);
+                new DisplayCountsDto(d.Online, d.Total), 0, 0, clock.UtcNow);
         }).RequireTenantPermission(P.SchoolQueueRead);
 
         t.MapGet("/entitlements", async (Guid tenantId, IEntitlements entitlements, CancellationToken ct) =>

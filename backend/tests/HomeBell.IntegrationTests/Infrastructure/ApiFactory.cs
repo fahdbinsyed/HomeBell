@@ -67,6 +67,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Otp:AllowedCountryCodes:1", "+971");
         builder.UseSetting("Smtp:OtpDelivery", "smtp");
         builder.UseSetting("RateLimits:AuthPerMinute", "100000");
+        builder.UseSetting("Dismissal:TimeoutWorkerEnabled", "false"); // tests run the sweep directly
         builder.UseSetting("FileLogging:Directory", Path.Combine(Path.GetTempPath(), "homebell-test-logs"));
         builder.ConfigureTestServices(services =>
         {

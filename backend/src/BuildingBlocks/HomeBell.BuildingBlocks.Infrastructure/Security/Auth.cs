@@ -199,6 +199,17 @@ public static class AuthServiceCollectionExtensions
                 };
                 jwt.Events = new JwtBearerEvents
                 {
+                    // SignalR WebSockets cannot send headers: the guardian hub takes the access token as a query value.
+                    OnMessageReceived = ctx =>
+                    {
+                        if (ctx.HttpContext.Request.Path.StartsWithSegments("/hubs/guardian")
+                            && ctx.Request.Query["access_token"].ToString() is { Length: > 0 } token)
+                        {
+                            ctx.Token = token;
+                        }
+
+                        return Task.CompletedTask;
+                    },
                     OnTokenValidated = async ctx =>
                     {
                         var sid = ctx.Principal?.FindFirst(HomeBellClaims.Session)?.Value;

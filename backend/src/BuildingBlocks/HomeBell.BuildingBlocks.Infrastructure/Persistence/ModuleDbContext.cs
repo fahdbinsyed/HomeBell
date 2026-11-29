@@ -120,6 +120,19 @@ public abstract class ModuleDbContext : DbContext
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
+    /// <summary>
+    /// Joins the request's open unit-of-work transaction now. SaveChanges does this on its own; call it before
+    /// raw SQL (row locks, counters) that must run inside the same transaction.
+    /// </summary>
+    public void JoinUnitOfWork()
+    {
+        if (_deps?.Connection.Transaction is { } tx && Database.CurrentTransaction?.GetDbTransaction() != tx)
+        {
+            Database.UseTransaction(tx);
+            _deps.Connection.Enlisted.Add(this);
+        }
+    }
+
     private void BeforeSave()
     {
         if (_deps is null)
@@ -127,13 +140,7 @@ public abstract class ModuleDbContext : DbContext
             return;
         }
 
-        // Join the request's unit-of-work transaction, if one is open.
-        if (_deps.Connection.Transaction is { } tx && Database.CurrentTransaction?.GetDbTransaction() != tx)
-        {
-            Database.UseTransaction(tx);
-            _deps.Connection.Enlisted.Add(this);
-        }
-
+        JoinUnitOfWork();
         GuardTenantWrites();
         foreach (var record in _deps.Audit.Drain())
         {

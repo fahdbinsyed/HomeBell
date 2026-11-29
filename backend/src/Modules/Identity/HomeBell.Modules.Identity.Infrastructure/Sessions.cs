@@ -168,7 +168,21 @@ public sealed class MeBuilder(
         var roles = await db.PlatformRoles.AsNoTracking().Where(r => r.UserId == user.Id).Select(r => r.Role).ToListAsync(ct);
         var staff = session.Kind is SessionKind.Staff or SessionKind.Platform ? await memberships.ActiveForUserAsync(user.Id, ct) : [];
         var profiles = session.Kind == SessionKind.Guardian ? await guardians.ForUserAsync(user.Id, ct) : [];
-        var tenantInfo = await tenants.GetManyAsync(staff.Select(m => m.TenantId).Concat(profiles.Select(p => p.TenantId)).Distinct().ToList(), ct);
+        var supportTenant = session.Kind == SessionKind.Support ? session.SupportTenantId : null;
+        var tenantInfo = await tenants.GetManyAsync(staff.Select(m => m.TenantId).Concat(profiles.Select(p => p.TenantId))
+            .Concat(supportTenant is { } st ? [st] : []).Distinct().ToList(), ct);
+        var membershipDtos = staff.Where(m => tenantInfo.ContainsKey(m.TenantId)).Select(m =>
+        {
+            var t = tenantInfo[m.TenantId];
+            return new TenantMembershipSummaryDto(m.MembershipId, m.TenantId, t.Name, t.Slug, m.Role, RolePermissions.ForSchoolRole(m.Role), t.State, t.OperationalMode, t.Timezone);
+        }).ToList();
+        if (supportTenant is { } sid && tenantInfo.TryGetValue(sid, out var supported))
+        {
+            // A support session sees one school, read-only (same shape as the mock): the session id stands in
+            // for the membership id and the permissions are the support read-only set.
+            membershipDtos.Add(new TenantMembershipSummaryDto(session.Id, sid, supported.Name, supported.Slug, SchoolRole.SchoolReporting,
+                RolePermissions.ForSupportSession(), supported.State, supported.OperationalMode, supported.Timezone));
+        }
 
         return new MeDto(
             user.Id,
@@ -179,11 +193,7 @@ public sealed class MeBuilder(
             new MeSessionDto(session.Id, session.Kind, session.Scope, session.DeviceId, session.SupportTenantId),
             roles,
             RolePermissions.ForPlatformRoles(roles),
-            staff.Where(m => tenantInfo.ContainsKey(m.TenantId)).Select(m =>
-            {
-                var t = tenantInfo[m.TenantId];
-                return new TenantMembershipSummaryDto(m.MembershipId, m.TenantId, t.Name, t.Slug, m.Role, RolePermissions.ForSchoolRole(m.Role), t.State, t.OperationalMode, t.Timezone);
-            }).ToList(),
+            membershipDtos,
             profiles.Where(p => tenantInfo.ContainsKey(p.TenantId)).Select(p => ToSummary(p, tenantInfo[p.TenantId])).ToList(),
             session.Kind == SessionKind.Guardian && user.TermsVersion != terms.CurrentVersion,
             terms.CurrentVersion);

@@ -3,5 +3,7 @@
     <ProjectReference Include="../HomeBell.Modules.Billing.Domain/HomeBell.Modules.Billing.Domain.csproj" />
     <ProjectReference Include="../HomeBell.Modules.Billing.Contracts/HomeBell.Modules.Billing.Contracts.csproj" />
     <ProjectReference Include="../../../BuildingBlocks/HomeBell.BuildingBlocks.Application/HomeBell.BuildingBlocks.Application.csproj" />
+    <ProjectReference Include="../../Guardians/HomeBell.Modules.Guardians.Contracts/HomeBell.Modules.Guardians.Contracts.csproj" />
+    <ProjectReference Include="../../Platform/HomeBell.Modules.Platform.Contracts/HomeBell.Modules.Platform.Contracts.csproj" />
   </ItemGroup>
 </Project>

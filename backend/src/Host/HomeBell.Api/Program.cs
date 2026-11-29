@@ -14,6 +14,7 @@ var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
 
 builder.Services.AddHomeBellLogging(config, builder.Environment);
+builder.Services.AddHomeBellTelemetry(config, builder.Environment);
 builder.Services.AddSingleton<IClock, SystemClock>();
 builder.Services.AddHomeBellPersistence(
     config.GetConnectionString("Database") ?? throw new InvalidOperationException("ConnectionStrings:Database is required."),
@@ -38,6 +39,7 @@ var app = builder.Build();
 app.UseForwardedHeaders();
 app.UseSerilogRequestLogging();
 app.UseContractProblems();
+app.UseCors(); // the TV display app calls /v1/display/* cross-origin (policy on those endpoints only)
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();

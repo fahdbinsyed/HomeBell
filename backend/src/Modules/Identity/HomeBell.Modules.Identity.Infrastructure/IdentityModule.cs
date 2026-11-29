@@ -50,6 +50,7 @@ public sealed class IdentityModule : IModule
         services.AddSingleton(configuration.GetSection("Terms").Get<TermsOptions>() ?? new TermsOptions());
         services.AddSingleton(configuration.GetSection("StaffAuth").Get<StaffAuthOptions>() ?? new StaffAuthOptions());
         services.AddSingleton<IdentityCrypto>();
+        services.AddSingleton<IKeyedHasher>(sp => sp.GetRequiredService<IdentityCrypto>());
         services.AddSingleton<IPasswordHasher<UserAccount>, PasswordHasher<UserAccount>>();
         services.AddDataProtection().SetApplicationName("HomeBell");
         services.AddScoped<SessionService>();
@@ -57,6 +58,8 @@ public sealed class IdentityModule : IModule
         services.AddScoped<StaffAuthService>();
         services.AddScoped<StaffInvitationAuth>();
         services.AddScoped<IUserDirectory, UserDirectory>();
+        services.AddScoped<DeviceTransferService>();
+        services.AddScoped<IDeviceTransfers, DeviceTransfers>();
         var fixedCode = configuration["Otp:DevelopmentFixedCode"];
         services.AddScoped(sp =>
         {
@@ -83,6 +86,8 @@ public sealed class IdentityModule : IModule
     {
         PlatformUserEndpoints.Map(endpoints);
         GuardianMeEndpoints.Map(endpoints);
+        DeviceTransferEndpoints.Map(endpoints);
+        InvitationEndpoints.Map(endpoints);
 
         var auth = endpoints.MapGroup("/v1/auth").RequireRateLimiting("auth");
 

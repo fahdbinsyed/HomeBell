@@ -27,7 +27,12 @@ public sealed class PlatformTenantTests(ApiFactory factory)
         Assert.Equal("setup", created["operationalMode"].GetString());
         Assert.Contains("setup_incomplete", created["flags"].EnumerateArray().Select(f => f.GetString()));
         Assert.Contains("start_trial", created["allowedActions"].EnumerateArray().Select(a => a.GetString()));
-        Assert.Contains(factory.Email.Sent, m => m.To == $"principal@{slug}.test" && m.Body.Contains("/invite/staff?token=", StringComparison.Ordinal));
+        // Per-tenant counts must not include other tenants' guardians/students (the seed has active guardians elsewhere).
+        Assert.Equal(0, created["activeGuardianCount"].GetInt32());
+        Assert.Equal(0, created["studentCount"].GetInt32());
+        var detail = await api.GetAsync(Tenant, T(Tenant, created["id"].GetGuid()));
+        Assert.Equal(0, detail["activeGuardianCount"].GetInt32());
+        Assert.Contains(factory.Email.Sent, m => m.To == $"principal@{slug}.test" && m.Body.Contains("/accept-invitation?token=", StringComparison.Ordinal));
 
         var replay = await api.PostAsync(Tenants, PlatformTestData.NewTenant(slug), headers: key);
         Assert.Equal(201, replay.Status);

@@ -315,12 +315,125 @@ public sealed class DeviceRegistration : AggregateRoot
 
     public DateTimeOffset? LastSeenAt { get; private set; }
 
+    /// <summary>Future hook (stronger device identity): Keystore / Secure Enclave public key for signed requests (X-Device-Signature). Null in the MVP.</summary>
+    public string? PublicKey { get; private set; }
+
+    /// <summary>Future hook: Play Integrity / App Attest result (e.g. unknown, passed, failed). Null in the MVP.</summary>
+    public string? AttestationStatus { get; private set; }
+
     public void Seen(DateTimeOffset at, string appVersion, string osVersion)
     {
         LastSeenAt = at;
         AppVersion = appVersion;
         OsVersion = osVersion;
     }
+
+    /// <summary>The account moved to another install (device transfer).</summary>
+    public void TransferOut() => State = DeviceState.TransferredOut;
+}
+
+/// <summary>The account moved from one install to another (03-identity §4). Per user, not per tenant.</summary>
+public sealed class DeviceTransfer : Entity
+{
+    private DeviceTransfer()
+        : base(Guid.Empty)
+    {
+    }
+
+    public DeviceTransfer(Guid id, Guid userId, Guid? fromDeviceId, Guid toDeviceId, DateTimeOffset at, Guid? overrideId)
+        : base(id)
+    {
+        UserId = userId;
+        FromDeviceId = fromDeviceId;
+        ToDeviceId = toDeviceId;
+        At = at;
+        OverrideId = overrideId;
+    }
+
+    public Guid UserId { get; private set; }
+
+    /// <summary>DeviceRegistration ids.</summary>
+    public Guid? FromDeviceId { get; private set; }
+
+    public Guid ToDeviceId { get; private set; }
+
+    public DateTimeOffset At { get; private set; }
+
+    public Guid? OverrideId { get; private set; }
+
+    public bool ViaOverride => OverrideId is not null;
+
+    /// <summary>Transfers that skipped the cooldown are flagged for the suspicious-activity views (ADR-0009).</summary>
+    public bool Suspicious => ViaOverride;
+}
+
+/// <summary>Lifts the 30-day transfer cooldown once, within 24 h (ADR-0009).</summary>
+public sealed class CooldownOverride : Entity
+{
+    private CooldownOverride()
+        : base(Guid.Empty)
+    {
+    }
+
+    public CooldownOverride(Guid id, Guid userId, Guid? tenantId, string reasonCode, string note, string grantedByType, Guid? grantedById, string grantedByName, DateTimeOffset createdAt)
+        : base(id)
+    {
+        UserId = userId;
+        TenantId = tenantId;
+        ReasonCode = reasonCode;
+        Note = note;
+        GrantedByType = grantedByType;
+        GrantedById = grantedById;
+        GrantedByName = grantedByName;
+        CreatedAt = createdAt;
+        ExpiresAt = createdAt.AddHours(24);
+    }
+
+    public Guid UserId { get; private set; }
+
+    /// <summary>The school that granted it; null when granted by platform support (no per-term limit).</summary>
+    public Guid? TenantId { get; private set; }
+
+    public string ReasonCode { get; private set; } = string.Empty;
+
+    public string Note { get; private set; } = string.Empty;
+
+    public string GrantedByType { get; private set; } = string.Empty;
+
+    public Guid? GrantedById { get; private set; }
+
+    public string GrantedByName { get; private set; } = string.Empty;
+
+    public DateTimeOffset CreatedAt { get; private set; }
+
+    public DateTimeOffset ExpiresAt { get; private set; }
+
+    public DateTimeOffset? UsedAt { get; private set; }
+
+    public bool IsUsable(DateTimeOffset now) => UsedAt is null && now < ExpiresAt;
+
+    public void Use(DateTimeOffset at) => UsedAt = at;
+}
+
+/// <summary>Nonce of a single-use token that has been spent (device-conflict tokens).</summary>
+public sealed class ConsumedToken
+{
+    private ConsumedToken()
+    {
+    }
+
+    public ConsumedToken(string nonce, string purpose, DateTimeOffset at)
+    {
+        Nonce = nonce;
+        Purpose = purpose;
+        At = at;
+    }
+
+    public string Nonce { get; private set; } = string.Empty;
+
+    public string Purpose { get; private set; } = string.Empty;
+
+    public DateTimeOffset At { get; private set; }
 }
 
 public static class OtpChallengeStatus

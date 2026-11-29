@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using HomeBell.BuildingBlocks.Application;
 using HomeBell.BuildingBlocks.Domain.Contract;
+using HomeBell.Modules.Dismissal.Contracts;
 using HomeBell.Modules.Identity.Contracts;
 using HomeBell.Modules.Platform.Contracts;
 using HomeBell.Modules.Schools.Contracts;
@@ -18,7 +19,7 @@ public sealed class SchoolsOptions
     public int StaffInvitationDays { get; set; } = 7;
 }
 
-internal sealed class SchoolStats(SchoolsDbContext db, ITenantContext tenant) : ISchoolStats
+internal sealed class SchoolStats(SchoolsDbContext db, ITenantContext tenant, IDisplayStats displays) : ISchoolStats
 {
     public async Task<int> ActiveStaffAsync(Guid tenantId, CancellationToken cancellationToken)
     {
@@ -40,7 +41,7 @@ internal sealed class SchoolStats(SchoolsDbContext db, ITenantContext tenant) : 
             .ToDictionaryAsync(x => x.Key, x => x.Count, cancellationToken);
     }
 
-    public Task<int> ActiveDisplaysAsync(Guid tenantId, CancellationToken cancellationToken) => Task.FromResult(0);
+    public async Task<int> ActiveDisplaysAsync(Guid tenantId, CancellationToken cancellationToken) => (await displays.CountsAsync(tenantId, cancellationToken)).Total;
 }
 
 internal sealed class StaffInvitations(
@@ -79,7 +80,7 @@ internal sealed class StaffInvitations(
 
         await email.SendAsync(key, $"You're invited to {info.Name} on HomeBell",
             $"Hello {fullName},\n\n{actor.DisplayName} invited you to join {info.Name} on HomeBell.\n" +
-            $"Accept within {options.StaffInvitationDays} days:\n{options.WebBaseUrl.TrimEnd('/')}/invite/staff?token={Uri.EscapeDataString(token)}\n",
+            $"Accept within {options.StaffInvitationDays} days:\n{options.WebBaseUrl.TrimEnd('/')}/accept-invitation?token={Uri.EscapeDataString(token)}\n",
             cancellationToken);
 
         return new StaffInvitationInfo(invitation.Id, tenantId, key, fullName, role, invitation.ExpiresAt,

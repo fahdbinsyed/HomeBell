@@ -44,14 +44,21 @@ public sealed class TenantContext : ITenantContext
         });
     }
 
+    /// <summary>
+    /// Act inside one tenant. Suspends any enclosing cross-tenant scope, so queries inside are limited to
+    /// <paramref name="tenantId"/> (platform-plane callers run cross-tenant and use this for per-tenant reads).
+    /// </summary>
     public IDisposable Scope(Guid tenantId)
     {
         var previous = _tenantId;
+        var previousDepth = _crossTenantDepth;
         _tenantId = tenantId;
+        _crossTenantDepth = 0;
         Version++;
         return new Restore(() =>
         {
             _tenantId = previous;
+            _crossTenantDepth = previousDepth;
             Version++;
         });
     }

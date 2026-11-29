@@ -38,8 +38,42 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
 
     public DbSet<PasswordResetToken> PasswordResets => Set<PasswordResetToken>();
 
+    public DbSet<DeviceTransfer> Transfers => Set<DeviceTransfer>();
+
+    public DbSet<CooldownOverride> CooldownOverrides => Set<CooldownOverride>();
+
+    public DbSet<ConsumedToken> ConsumedTokens => Set<ConsumedToken>();
+
     protected override void ConfigureModel(ModelBuilder modelBuilder)
     {
+        // Device transfers and overrides belong to a user account (cross-tenant identity), so no tenant RLS.
+        modelBuilder.Entity<DeviceTransfer>(e =>
+        {
+            e.ToTable("device_transfer");
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.UserId, x.At });
+            e.HasIndex(x => x.At);
+            e.Ignore(x => x.ViaOverride);
+            e.Ignore(x => x.Suspicious);
+        });
+        modelBuilder.Entity<CooldownOverride>(e =>
+        {
+            e.ToTable("cooldown_override");
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.UserId, x.CreatedAt });
+            e.Property(x => x.ReasonCode).HasMaxLength(24);
+            e.Property(x => x.Note).HasMaxLength(500);
+            e.Property(x => x.GrantedByType).HasMaxLength(16);
+            e.Property(x => x.GrantedByName).HasMaxLength(120);
+        });
+        modelBuilder.Entity<ConsumedToken>(e =>
+        {
+            e.ToTable("consumed_token");
+            e.HasKey(x => x.Nonce);
+            e.Property(x => x.Nonce).HasMaxLength(64);
+            e.Property(x => x.Purpose).HasMaxLength(32);
+            e.HasIndex(x => x.At);
+        });
         modelBuilder.Entity<UserAccount>(e =>
         {
             e.ToTable("user_account");
@@ -103,6 +137,8 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
         {
             e.ToTable("device_registration");
             e.HasKey(x => x.Id);
+            e.Property(x => x.PublicKey).HasMaxLength(1024);
+            e.Property(x => x.AttestationStatus).HasMaxLength(24);
             e.HasIndex(x => new { x.UserId, x.InstallId });
             e.HasIndex(x => x.UserId).IsUnique().HasFilter("state = 'active'"); // one active device per account (ADR-0010)
             e.Property(x => x.Platform).HasMaxLength(16);
@@ -147,7 +183,7 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
 }
 
 /// <summary>Hashing and random-token helpers. Codes and tokens are only ever stored hashed.</summary>
-public sealed class IdentityCrypto
+public sealed class IdentityCrypto : HomeBell.Modules.Identity.Contracts.IKeyedHasher
 {
     private readonly byte[] _key;
 
@@ -168,6 +204,8 @@ public sealed class IdentityCrypto
             throw new InvalidOperationException("Otp:HashKey must be configured outside Development.");
         }
     }
+
+    public string Hash(string purpose, string value) => Hmac(purpose, value);
 
     /// <summary>Keyed hash (HMAC-SHA256) for OTP codes and phone numbers.</summary>
     public string Hmac(string purpose, string value) =>

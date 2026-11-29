@@ -34,10 +34,30 @@ public sealed record UpdateGuardianRequest(string? FullName, string? Phone);
 
 public sealed record GuardianStateChangeRequest(string? Reason, string? Note);
 
-public sealed record GuardianDeviceInfoDto(DeviceSummaryDto? ActiveDevice, DateTimeOffset? NextTransferAllowedAt, IReadOnlyList<object> Transfers, IReadOnlyList<object> Overrides, int RemainingSchoolOverridesThisTerm);
+public sealed record GuardianTransferDto(Guid Id, DeviceSummaryDto? FromDevice, DeviceSummaryDto ToDevice, DateTimeOffset At, bool ViaOverride, bool Suspicious)
+{
+    public static DeviceSummaryDto Device(DeviceSummaryInfo d) => new(d.DeviceId, d.Platform, d.Model, d.State, d.ActivatedAt, d.LastSeenAt);
+
+    public static GuardianTransferDto From(DeviceTransferInfo t) =>
+        new(t.Id, t.FromDevice is null ? null : Device(t.FromDevice), Device(t.ToDevice), t.At, t.ViaOverride, t.Suspicious);
+}
+
+public sealed record OverrideActorDto(string Type, Guid? Id, string DisplayName);
+
+public sealed record GuardianCooldownOverrideDto(Guid Id, Guid UserId, string ReasonCode, string Note, OverrideActorDto GrantedBy, DateTimeOffset CreatedAt, DateTimeOffset ExpiresAt,
+    DateTimeOffset? UsedAt, int? RemainingSchoolOverridesThisTerm)
+{
+    public static GuardianCooldownOverrideDto From(CooldownOverrideInfo o) => new(o.Id, o.UserId, o.ReasonCode, o.Note, new OverrideActorDto(o.GrantedByType, o.GrantedById, o.GrantedByName),
+        o.CreatedAt, o.ExpiresAt, o.UsedAt, o.RemainingSchoolOverridesThisTerm);
+}
+
+public sealed record SchoolCooldownOverrideRequest(string? ReasonCode, string? Note);
+
+public sealed record GuardianDeviceInfoDto(DeviceSummaryDto? ActiveDevice, DateTimeOffset? NextTransferAllowedAt, IReadOnlyList<GuardianTransferDto> Transfers,
+    IReadOnlyList<GuardianCooldownOverrideDto> Overrides, int RemainingSchoolOverridesThisTerm);
 
 /// <summary>Builds the school-side Guardian view (students from Schools, device from Identity).</summary>
-internal sealed class GuardianViews(GuardiansDbContext db, IStudentDirectory students, IUserDirectory users, TenantAccessHolder access)
+internal sealed class GuardianViews(GuardiansDbContext db, IStudentDirectory students, IUserDirectory users, IDeviceTransfers transfers, TenantAccessHolder access)
 {
     public bool CanSeePhone => access.Access?.Permissions.Contains(P.SchoolGuardiansWrite) == true;
 
@@ -46,14 +66,17 @@ internal sealed class GuardianViews(GuardiansDbContext db, IStudentDirectory stu
         var ids = guardians.Select(g => g.Id).ToList();
         var links = await db.Links.AsNoTracking().Where(l => ids.Contains(l.GuardianId) && l.RemovedAt == null).ToListAsync(ct);
         var studentRefs = await students.GetManyAsync(tenantId, links.Select(l => l.StudentId).Distinct().ToList(), ct);
-        var devices = await users.ActiveDevicesAsync(guardians.Select(g => g.UserId).Distinct().ToList(), ct);
+        var userIds = guardians.Select(g => g.UserId).Distinct().ToList();
+        var devices = await users.ActiveDevicesAsync(userIds, ct);
+        var cooldowns = await transfers.CooldownsAsync(userIds, ct);
         return guardians.Select(g => new GuardianDto(
             g.Id, g.UserId, g.Kind, g.FullName, Phone.Mask(g.Phone), CanSeePhone ? g.Phone : null, g.State, g.StateReason, g.StateChangedAt,
             links.Where(l => l.GuardianId == g.Id && studentRefs.ContainsKey(l.StudentId))
                 .Select(l => new GuardianStudentRefDto(l.StudentId, studentRefs[l.StudentId].FullName, studentRefs[l.StudentId].ClassName, l.Relationship, l.IsPrimary)).ToList(),
             null, null, g.ActivatedAt, g.LastActiveAt,
             devices.TryGetValue(g.UserId, out var d) ? new DeviceSummaryDto(d.DeviceId, d.Platform, d.Model, d.State, d.ActivatedAt, d.LastSeenAt) : null,
-            null, null, 0, g.CreatedAt)).ToList();
+            cooldowns.GetValueOrDefault(g.UserId)?.LastTransferAt, cooldowns.GetValueOrDefault(g.UserId)?.NextTransferAllowedAt,
+            cooldowns.GetValueOrDefault(g.UserId)?.SuspiciousTransfersLast30Days ?? 0, g.CreatedAt)).ToList();
     }
 
     public async Task<GuardianDto> BuildAsync(Guid tenantId, Guardian g, CancellationToken ct) => (await BuildAsync(tenantId, [g], ct))[0];
@@ -222,14 +245,32 @@ internal static class GuardianEndpoints
             return Results.NoContent();
         }).RequireTenantPermission(P.SchoolGuardiansWrite, isWrite: true);
 
-        g.MapGet("/{guardianId:guid}/devices", async (Guid guardianId, GuardiansDbContext db, IUserDirectory users, CancellationToken ct) =>
+        g.MapGet("/{guardianId:guid}/devices", async (Guid tenantId, Guid guardianId, GuardiansDbContext db, IUserDirectory users, IDeviceTransfers transfers, ITenantPlans plans, CancellationToken ct) =>
         {
             var guardian = await Find(db, guardianId, ct);
             var devices = await users.ActiveDevicesAsync([guardian.UserId], ct);
             var d = devices.GetValueOrDefault(guardian.UserId);
-            // Transfers, cooldowns and overrides arrive with Phase 6.
-            return new GuardianDeviceInfoDto(d is null ? null : new DeviceSummaryDto(d.DeviceId, d.Platform, d.Model, d.State, d.ActivatedAt, d.LastSeenAt), null, [], [], 2);
+            var termStart = (await plans.FindAsync(tenantId, ct))?.TermStart;
+            var cooldown = (await transfers.CooldownsAsync([guardian.UserId], ct)).GetValueOrDefault(guardian.UserId);
+            var history = await transfers.ForUsersAsync([guardian.UserId], null, null, false, ct);
+            var overrides = await transfers.OverridesAsync(guardian.UserId, tenantId, termStart, ct);
+            var remaining = await transfers.RemainingSchoolOverridesAsync(guardian.UserId, tenantId, termStart, ct);
+            return new GuardianDeviceInfoDto(d is null ? null : new DeviceSummaryDto(d.DeviceId, d.Platform, d.Model, d.State, d.ActivatedAt, d.LastSeenAt),
+                cooldown?.NextTransferAllowedAt, history.Select(GuardianTransferDto.From).ToList(), overrides.Select(GuardianCooldownOverrideDto.From).ToList(), remaining);
         }).RequireTenantPermission(P.SchoolGuardiansRead);
+
+        g.MapPost("/{guardianId:guid}/cooldown-overrides", async (Guid tenantId, Guid guardianId, SchoolCooldownOverrideRequest b, GuardiansDbContext db, IDeviceTransfers transfers, ITenantPlans plans, CancellationToken ct) =>
+        {
+            new Validator()
+                .Required("reasonCode", b.ReasonCode)
+                .Must(b.ReasonCode is null || CooldownOverrideReason.All.Contains(b.ReasonCode), "reasonCode", "invalid_enum", "Unknown reason.")
+                .Required("note", b.Note).MaxLength("note", b.Note, 500)
+                .ThrowIfInvalid();
+            var guardian = await Find(db, guardianId, ct);
+            var termStart = (await plans.FindAsync(tenantId, ct))?.TermStart;
+            var o = await transfers.CreateOverrideAsync(guardian.UserId, tenantId, termStart, b.ReasonCode!, b.Note!, ct);
+            return Results.Json(GuardianCooldownOverrideDto.From(o), JsonDefaults.Options, statusCode: StatusCodes.Status201Created);
+        }).RequireTenantPermission(P.SchoolDevicesOverride, isWrite: true);
 
         g.MapPost("/{guardianId:guid}/send-welcome", async (Guid tenantId, Guid guardianId, GuardiansDbContext db, ITenantDirectory tenants, IOtpSender sms, IAuditWriter audit, IClock clock, CancellationToken ct) =>
         {

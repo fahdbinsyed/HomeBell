@@ -41,7 +41,7 @@ public static class SchoolTestData
 
     public static string InvitationToken(ApiFactory factory, string email)
     {
-        var mail = factory.Email.Sent.Last(m => m.To == email && m.Body.Contains("/invite/staff?token=", StringComparison.Ordinal));
+        var mail = factory.Email.Sent.Last(m => m.To == email && m.Body.Contains("/accept-invitation?token=", StringComparison.Ordinal));
         return Uri.UnescapeDataString(mail.Body.Split("token=")[1].Split('\n')[0].Trim());
     }
 
