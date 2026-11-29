@@ -27,7 +27,7 @@ public sealed class SmsOptions
     /// requires the exact registered text, so each region sets its approved templates. <c>default</c> is used for
     /// any purpose without its own template.
     /// </summary>
-    public Dictionary<string, SmsTemplate> Templates { get; set; } = new(StringComparer.Ordinal)
+    public Dictionary<string, SmsTemplate> Templates { get; set; } = new(StringComparer.OrdinalIgnoreCase)
     {
         ["default"] = new() { Text = "HomeBell code: {code}. It expires in 5 minutes. Never share this code." },
         ["welcome"] = new() { Text = "{school} registered this number for school pickup on HomeBell. Install the HomeBell app and sign in with this phone number." },

@@ -30,7 +30,8 @@ public sealed class SmsOtpSenderTests
     public async Task Uses_the_purpose_template_sender_id_and_template_id()
     {
         var options = new SmsOptions { SenderId = "HOMEBELL" };
-        options.Templates["login"] = new SmsTemplate { Text = "Your HomeBell code is {code}", TemplateId = "1207000000000000001" };
+        // Config keys may differ in case from the purpose ("Login" vs "login").
+        options.Templates["Login"] = new SmsTemplate { Text = "Your HomeBell code is {code}", TemplateId = "1207000000000000001" };
         var gateway = new FakeGateway(Ok);
 
         await new SmsOtpSender(gateway, options).SendAsync("+966500000001", "482913", "login", CancellationToken.None);

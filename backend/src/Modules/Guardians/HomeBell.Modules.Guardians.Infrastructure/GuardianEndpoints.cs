@@ -283,10 +283,23 @@ internal static class GuardianEndpoints
             }
 
             var school = (await tenants.FindAsync(tenantId, ct))?.Name ?? "Your school";
-            guardian.LastWelcomeSentAt = now;
+            var previous = guardian.LastWelcomeSentAt;
+            guardian.LastWelcomeSentAt = now; // saved first, so two quick clicks cannot both send
+            await db.SaveChangesAsync(ct);
+            try
+            {
+                await sms.SendAsync(guardian.Phone, school, "welcome", ct);
+            }
+            catch
+            {
+                // Not sent: let the school try again instead of waiting 24 hours.
+                guardian.LastWelcomeSentAt = previous;
+                await db.SaveChangesAsync(CancellationToken.None);
+                throw;
+            }
+
             audit.Write(new AuditEntry(AuditAction.GuardianUpdated, AuditOutcome.Success, "guardian", guardianId.ToString(), "welcome_sent"));
             await db.SaveChangesAsync(ct);
-            await sms.SendAsync(guardian.Phone, school, "welcome", ct);
             return Results.Accepted();
         }).RequireTenantPermission(P.SchoolGuardiansWrite, isWrite: true);
     }

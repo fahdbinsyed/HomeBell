@@ -88,7 +88,9 @@ store simulator and a local key ring. The image defaults to `Production`.
 | `Sms__MaxAttempts`, `Sms__AttemptTimeoutSeconds`  | Defaults 2 and 8. Only timeouts, provider 5xx and throttling are retried                                                                                                                                                      |
 
 A failed send still counts toward the guardian's limit of 3 codes per 15 minutes (the challenge is saved
-before the SMS goes out).
+before the SMS goes out). A retried attempt that had in fact been delivered sends the same code twice:
+harmless, but it costs one extra SMS. A failed welcome message can be retried at once (the 24-hour limit
+applies only to sent ones).
 
 ### Not available yet
 
