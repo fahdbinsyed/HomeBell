@@ -96,7 +96,7 @@ realtime contract with tenant-scoped groups; Redis backplane; reconnect + catch-
 (including app background/foreground reconnect behaviour on Android and iOS); unresolved workflow +
 timeout worker; load test of a multi-school dismissal spike meets the targets in 04-realtime.
 
-**Status (2026-11-29)** — server side and web clients built (not committed); device and load items open:
+**Status (2026-11-29)** — server side and web clients built (on branch `phases-3-8-server`, PR #1); device and load items open:
 
 | Item                                                                                | Status                                                                                                                                              |
 | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -123,7 +123,7 @@ Remaining gaps are listed in ADR-0020.
   consoles.
 - School block/deactivate enforced server-side; guardian-management screens connected on both platforms.
 
-**Status (2026-11-29)**: server side built and tested against a store simulator (not committed). Store
+**Status (2026-11-29)**: server side built and tested against a store simulator (on branch `phases-3-8-server`, PR #1). Store
 accounts, real verification and the app screens are open.
 
 | Item                                                                | Status                                                                                                     |
@@ -146,7 +146,7 @@ sign-out of the old device), 30-day cooldown and override path, suspicious-trans
 all verified with **cross-platform transfers** (Android→iOS, iOS→Android, same-platform), plus the iOS
 reinstall-on-same-phone case (ADR-0017 §2).
 
-**Status (2026-11-29)**: server side built and tested (not committed). Device runs are still open.
+**Status (2026-11-29)**: server side built and tested (on branch `phases-3-8-server`, PR #1). Device runs are still open.
 
 | Item                                                                  | Status                                                                                       |
 | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
@@ -189,7 +189,7 @@ in place.
 (Play Integrity + App Attest on both platforms), multi-campus and enterprise billing — hooks/placeholders
 only unless structurally required. (iOS is no longer a Phase 8 item; it ships in the MVP.)
 
-**Status (2026-11-29)**: backend hooks from `11-future-hooks.md` are in place (not committed):
+**Status (2026-11-29)**: backend hooks from `11-future-hooks.md` are in place (on branch `phases-3-8-server`, PR #1):
 `IAnnouncementSink` (Dismissal.Contracts, not called), stored `PickupRequest.verificationMethod`
 (always `none`), `DeviceRegistration.publicKey` / `attestationStatus` (null), `Campus` table with RLS
 and nullable `campusId` on student, pickup request and display. Contract 1.5.0 reserves `campusId`,
