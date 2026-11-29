@@ -160,7 +160,9 @@ slices if you are happy with them.
   - `ForwardedHeaders:{KnownProxies,KnownNetworks,ForwardLimit}`: the load balancer / ingress (and the
     web BFF hosts) in front of the API. Without it every client shares the proxy's IP, so the auth
     rate limit (20/min/IP) and the OTP per-IP limit (10/h) hit all users at once. The API logs a
-    warning at startup when it is empty outside Development.
+    warning at startup when it is empty outside Development. List only your own proxy addresses or
+    private subnets; never a broad range such as `0.0.0.0/0`, or any client can forge its IP. Not yet
+    tried behind a real load balancer.
   - Development uses the store simulator, so any purchase token grants a seat there. Never run a
     shared server as Development.
 - **Phase 8**: nothing beyond the hooks; the features themselves are later work.
