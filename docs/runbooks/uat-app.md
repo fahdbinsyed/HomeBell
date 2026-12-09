@@ -17,8 +17,8 @@ Builds run on Expo's build service (EAS) from your computer. Nothing here runs i
    pointing at the staging server ([staging.md](staging.md)).
 2. **Expo:** install the EAS command line (`npm install -g eas-cli`), run `eas login`, then `eas init` in
    `apps/mobile-guardian`. `eas init` writes the project ID into `app.json`; commit that change.
-3. **Build settings:** set the two values the UAT app is built with, either in `eas.json` under
-   `build.uat.env` or as EAS environment variables. They are not secret.
+3. **Build settings:** add the two values the UAT app is built with to `eas.json`, under `build.uat.env`
+   next to `APP_VARIANT`, and commit them. They are not secret.
 
    | Name               | Example                           |
    | ------------------ | --------------------------------- |
