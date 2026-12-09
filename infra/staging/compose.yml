@@ -25,6 +25,9 @@ x-api-env: &api-env
   Smtp__From: ${HB_SMTP_FROM:?}
   # Guardians sign in with school codes; no login codes go out by email or SMS.
   Smtp__OtpDelivery: none
+  # Links in school letters, QR codes and invitations open the HomeBell UAT app (docs/runbooks/uat-app.md).
+  GuardianSignIn__LinkBase: 'https://${HB_LINK_HOST:?}/sign-in#'
+  Guardians__InvitationLinkBase: 'https://${HB_LINK_HOST:?}/invite/'
   StaffAuth__SchoolWebBaseUrl: https://${HB_SCHOOL_HOST:?}
   StaffAuth__PlatformWebBaseUrl: https://${HB_PLATFORM_HOST:?}
   Dismissal__DisplayOrigins__0: https://${HB_DISPLAY_HOST:?}
@@ -110,6 +113,10 @@ services:
       HB_SCHOOL_HOST: ${HB_SCHOOL_HOST:?}
       HB_PLATFORM_HOST: ${HB_PLATFORM_HOST:?}
       HB_DISPLAY_HOST: ${HB_DISPLAY_HOST:?}
+      HB_LINK_HOST: ${HB_LINK_HOST:?}
+      HB_IOS_APP_ID: ${HB_IOS_APP_ID:-}
+      HB_ANDROID_PACKAGE: ${HB_ANDROID_PACKAGE:-com.neuxplus.homebell.uat}
+      HB_ANDROID_CERT_SHA256: ${HB_ANDROID_CERT_SHA256:-}
       HB_TLS: ${HB_TLS:?}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro

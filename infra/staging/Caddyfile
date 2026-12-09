@@ -20,3 +20,26 @@
 	tls {$HB_TLS}
 	reverse_proxy web-display:3000
 }
+
+# Sign-in and invitation links (school letters, QR codes, invitations). The phone opens these in the HomeBell UAT
+# app; the files below tell iOS and Android that the app may. The code after # in a link never reaches this server.
+{$HB_LINK_HOST} {
+	tls {$HB_TLS}
+	header X-Robots-Tag noindex
+
+	handle /.well-known/apple-app-site-association {
+		header Content-Type application/json
+		respond `\{"applinks":\{"details":[\{"appIDs":["{$HB_IOS_APP_ID}"],"components":[\{"/":"/sign-in*"\},\{"/":"/invite/*"\}]\}]\}\}` 200
+	}
+
+	handle /.well-known/assetlinks.json {
+		header Content-Type application/json
+		respond `[\{"relation":["delegate_permission/common.handle_all_urls"],"target":\{"namespace":"android_app","package_name":"{$HB_ANDROID_PACKAGE}","sha256_cert_fingerprints":["{$HB_ANDROID_CERT_SHA256}"]\}\}]` 200
+	}
+
+	# Shown when the link opens in a browser instead of the app.
+	handle {
+		header Content-Type "text/html; charset=utf-8"
+		respond `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HomeBell UAT</title><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem;line-height:1.5"><h1>Open this link in the HomeBell UAT app</h1><p>This link signs you in to the HomeBell UAT app, or adds you to a family. Install the app from the link your school sent, then open this link again on the same phone.</p><p>If it still opens here, ask the school for your sign-in number and type it in the app.</p></body></html>` 200
+	}
+}

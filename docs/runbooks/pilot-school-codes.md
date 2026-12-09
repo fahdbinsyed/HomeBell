@@ -14,7 +14,8 @@ All of these must be done first. Each one blocks the pilot.
   `https://homebell.app` links.
 - **homebell.app**: serves `assetlinks.json` (Android) and `apple-app-site-association` (iOS) for `/invite` and
   `/sign-in`, and a page at `/sign-in` saying how to install the app. Parents who scan a code without the app land
-  on that page.
+  on that page. For UAT the staging server does this on its own link host for the HomeBell UAT app
+  ([uat-app.md](uat-app.md)); `homebell.app` is still needed for the real app.
 - **Real phones** (one Android and one iPhone per country, on local carriers). Each of these passes:
   - scanning the desk QR with the phone's own camera opens the app at the school's name;
   - the letter link opens the app the same way. This also proves the phone keeps the `#…` part of the link;
