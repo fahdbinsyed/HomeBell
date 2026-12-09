@@ -1,0 +1,128 @@
+# HomeBell staging: one country, one Linux server with Docker. Runbook: docs/runbooks/staging.md
+#
+#   cp .env.example .env    # fill every value; never commit .env
+#   docker compose pull && docker compose up -d
+#
+# Order on every start: postgres and redis, then `migrate` (runs once and exits), then the API, the web apps
+# and the Caddy proxy (HTTPS for the four host names).
+name: homebell-staging
+
+x-api-env: &api-env
+  ASPNETCORE_ENVIRONMENT: Staging
+  ConnectionStrings__Database: Host=postgres;Database=homebell;Username=homebell_app;Password=${HB_APP_DB_PASSWORD:?}
+  ConnectionStrings__Redis: redis:6379
+  Auth__SigningKeyPem: ${HB_AUTH_SIGNING_KEY_PEM:?}
+  Auth__Issuer: https://${HB_API_HOST:?}
+  Otp__HashKey: ${HB_OTP_HASH_KEY:?}
+  Otp__AllowedCountryCodes__0: ${HB_PHONE_COUNTRY_CODE:?}
+  GuardianSignIn__Method: school_code
+  Languages__AllowDrafts: ${HB_LANGUAGES_ALLOW_DRAFTS:-false}
+  Smtp__Host: ${HB_SMTP_HOST:?}
+  Smtp__Port: ${HB_SMTP_PORT:-587}
+  Smtp__EnableSsl: ${HB_SMTP_STARTTLS:-true}
+  Smtp__Username: ${HB_SMTP_USERNAME:-}
+  Smtp__Password: ${HB_SMTP_PASSWORD:-}
+  Smtp__From: ${HB_SMTP_FROM:?}
+  # Guardians sign in with school codes; no login codes go out by email or SMS.
+  Smtp__OtpDelivery: none
+  StaffAuth__SchoolWebBaseUrl: https://${HB_SCHOOL_HOST:?}
+  StaffAuth__PlatformWebBaseUrl: https://${HB_PLATFORM_HOST:?}
+  Dismissal__DisplayOrigins__0: https://${HB_DISPLAY_HOST:?}
+  # Only the containers on this network (Caddy and the web apps) may set the client address.
+  ForwardedHeaders__KnownNetworks__0: 172.30.0.0/24
+
+x-web-env: &web-env
+  HB_API_BASE_URL: http://api:8080
+  HB_SESSION_SECRET: ${HB_SESSION_SECRET:?}
+  HB_HANDOFF_SECRET: ${HB_HANDOFF_SECRET:?}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: homebell
+      POSTGRES_USER: homebell_owner
+      POSTGRES_PASSWORD: ${HB_OWNER_DB_PASSWORD:?}
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U homebell_owner -d homebell']
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      retries: 20
+
+  # Applies migrations as the owner role, creates or updates the application role, then exits.
+  # The long-running API never gets the owner connection string.
+  migrate:
+    image: ${HB_IMAGE_PREFIX:?}/homebell-api:${HB_VERSION:?}
+    command: ['--migrate']
+    restart: 'no'
+    environment:
+      <<: *api-env
+      ConnectionStrings__DatabaseOwner: Host=postgres;Database=homebell;Username=homebell_owner;Password=${HB_OWNER_DB_PASSWORD:?}
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  api:
+    image: ${HB_IMAGE_PREFIX:?}/homebell-api:${HB_VERSION:?}
+    restart: unless-stopped
+    environment: *api-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  web-school:
+    image: ${HB_IMAGE_PREFIX:?}/homebell-web-school-${HB_WEB_TARGET:?}:${HB_VERSION:?}
+    restart: unless-stopped
+    environment: *web-env
+    depends_on: [api]
+
+  web-platform:
+    image: ${HB_IMAGE_PREFIX:?}/homebell-web-platform-${HB_WEB_TARGET:?}:${HB_VERSION:?}
+    restart: unless-stopped
+    environment: *web-env
+    depends_on: [api]
+
+  web-display:
+    image: ${HB_IMAGE_PREFIX:?}/homebell-web-display-${HB_WEB_TARGET:?}:${HB_VERSION:?}
+    restart: unless-stopped
+    depends_on: [api]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+    environment:
+      HB_API_HOST: ${HB_API_HOST:?}
+      HB_SCHOOL_HOST: ${HB_SCHOOL_HOST:?}
+      HB_PLATFORM_HOST: ${HB_PLATFORM_HOST:?}
+      HB_DISPLAY_HOST: ${HB_DISPLAY_HOST:?}
+      HB_TLS: ${HB_TLS:?}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on: [api, web-school, web-platform, web-display]
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+volumes:
+  pg-data:
+  redis-data:
+  caddy-data:

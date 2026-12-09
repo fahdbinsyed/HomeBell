@@ -37,6 +37,11 @@ Local build: `docker build -f infra/docker/api.Dockerfile -t homebell-api backen
 
 Rollback: redeploy the previous images. Do not roll back migrations.
 
+First start of a new region only: `docker run --rm <env> homebell-api:<version> --invite-owner <email> "<name>"`
+emails the first platform super admin an invitation. It refuses once any super admin exists.
+
+Staging for UAT runs from `infra/staging/` on one server: see [staging.md](staging.md).
+
 ## Instances
 
 Run **one API instance and one instance of each web app per region** for the pilot:
@@ -74,6 +79,10 @@ lost on every restart, which is fine: the audit trail is the `audit.audit_log` t
 | `Telemetry__OtlpEndpoint`, `Telemetry__Region`                                 | Optional OpenTelemetry export                                                                                                                                             |
 | `Billing__GooglePlay__*`, `Billing__AppStore__*`, `Billing__DisplayPriceMinor` | Store purchases (see `docs/OVERNIGHT-2026-11-29.md`)                                                                                                                      |
 | `Notifications__Push__*`                                                       | Push outbox worker                                                                                                                                                        |
+| `Smtp__Host`, `Smtp__Port`, `Smtp__From`                                       | Email relay for staff invitations and password resets. Defaults point at local Mailpit                                                                                    |
+| `Smtp__EnableSsl`, `Smtp__Username`, `Smtp__Password`                          | STARTTLS (usually port 587) and the relay login. Implicit TLS on port 465 is not supported                                                                                |
+| `Smtp__OtpDelivery`                                                            | **Set to `none`**. The default `smtp` is the development stand-in that emails login codes to Mailpit                                                                      |
+| `StaffAuth__SchoolWebBaseUrl`, `StaffAuth__PlatformWebBaseUrl`                 | **Must be set**: public URLs of the school portal and the owner panel, used in invitation and password-reset links. The defaults are `localhost`                          |
 
 **Never run a shared server with `ASPNETCORE_ENVIRONMENT=Development`**: it uses a fixed OTP code, the
 store simulator and a local key ring. The image defaults to `Production`.
