@@ -56,26 +56,32 @@ lost on every restart, which is fine: the audit trail is the `audit.audit_log` t
 
 `__` separates sections, e.g. `ConnectionStrings__Database`. Never put these in images or the repository.
 
-| Setting                                                                        | Notes                                                                                                                                                    |
-| ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ConnectionStrings__Database`                                                  | Application role (no ownership, no BYPASSRLS). Needs Username and Password                                                                               |
-| `ConnectionStrings__DatabaseOwner`                                             | Owner role. Only the `--migrate` run needs it; leave it out of the long-running API                                                                      |
-| `ConnectionStrings__Redis`                                                     | Use a Redis with persistence (sessions revocation list, idempotency, realtime tickets)                                                                   |
-| `Auth__SigningKeyPem`                                                          | ECDSA P-256 private key (PEM). Required outside Development. Same value on every instance                                                                |
-| `Auth__Issuer`, `Auth__Audience`                                               | Defaults `https://api.homebell.app`, `homebell-api`                                                                                                      |
-| `Otp__HashKey`                                                                 | Base64, at least 32 random bytes (`openssl rand -base64 32`). Required; the API refuses to start if it is not base64. Never change it: OTP limits use it |
-| `Otp__AllowedCountryCodes__0` …                                                | **Must be set**: the default is `+1` only. KSA: `+966`; India: `+91`                                                                                     |
-| `Otp__DailyGlobalBudget`                                                       | SMS circuit breaker for the region (default 10 000 per UTC day)                                                                                          |
-| `Dismissal__DisplayOrigins__0` …                                               | The display app's public origin (CORS)                                                                                                                   |
-| `ForwardedHeaders__KnownProxies__0` / `KnownNetworks__0`                       | The load balancer's address or private subnet. Never `0.0.0.0/0`. Without it every client shares one IP for rate limits (startup warning)                |
-| `Telemetry__OtlpEndpoint`, `Telemetry__Region`                                 | Optional OpenTelemetry export                                                                                                                            |
-| `Billing__GooglePlay__*`, `Billing__AppStore__*`, `Billing__DisplayPriceMinor` | Store purchases (see `docs/OVERNIGHT-2026-11-29.md`)                                                                                                     |
-| `Notifications__Push__*`                                                       | Push outbox worker                                                                                                                                       |
+| Setting                                                                        | Notes                                                                                                                                                                     |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ConnectionStrings__Database`                                                  | Application role (no ownership, no BYPASSRLS). Needs Username and Password                                                                                                |
+| `ConnectionStrings__DatabaseOwner`                                             | Owner role. Only the `--migrate` run needs it; leave it out of the long-running API                                                                                       |
+| `ConnectionStrings__Redis`                                                     | Use a Redis with persistence (sessions revocation list, idempotency, realtime tickets)                                                                                    |
+| `Auth__SigningKeyPem`                                                          | ECDSA P-256 private key (PEM). Required outside Development. Same value on every instance                                                                                 |
+| `Auth__Issuer`, `Auth__Audience`                                               | Defaults `https://api.homebell.app`, `homebell-api`                                                                                                                       |
+| `Otp__HashKey`                                                                 | Base64, at least 32 random bytes (`openssl rand -base64 32`). Required; the API refuses to start if it is not base64. Never change it: OTP limits and school codes use it |
+| `GuardianSignIn__Method`                                                       | `school_code` for both pilots. The default is `otp`: without an SMS gateway nobody can sign in. Another value stops the API at startup                                    |
+| `GuardianSignIn__LinkBase`                                                     | Link in QR codes and letters (default `https://homebell.app/sign-in#`)                                                                                                    |
+| `RateLimits__SignInCodePerIpPer10Minutes`                                      | School-code tries per address (default 300). A large school behind one address may need more on code day                                                                  |
+| `Otp__AllowedCountryCodes__0` …                                                | **Must be set**: the default is `+1` only. KSA: `+966`; India: `+91`                                                                                                      |
+| `Otp__DailyGlobalBudget`                                                       | SMS circuit breaker for the region (default 10 000 per UTC day)                                                                                                           |
+| `Dismissal__DisplayOrigins__0` …                                               | The display app's public origin (CORS)                                                                                                                                    |
+| `ForwardedHeaders__KnownProxies__0` / `KnownNetworks__0`                       | The load balancer's address or private subnet. Never `0.0.0.0/0`. Without it every client shares one IP for rate limits (startup warning)                                 |
+| `Telemetry__OtlpEndpoint`, `Telemetry__Region`                                 | Optional OpenTelemetry export                                                                                                                                             |
+| `Billing__GooglePlay__*`, `Billing__AppStore__*`, `Billing__DisplayPriceMinor` | Store purchases (see `docs/OVERNIGHT-2026-11-29.md`)                                                                                                                      |
+| `Notifications__Push__*`                                                       | Push outbox worker                                                                                                                                                        |
 
 **Never run a shared server with `ASPNETCORE_ENVIRONMENT=Development`**: it uses a fixed OTP code, the
 store simulator and a local key ring. The image defaults to `Production`.
 
 ### SMS
+
+> The team no longer wants STC or Jio; school codes are proposed instead
+> ([plan](../architecture/14-school-codes-plan.md), ADR-0021). This section applies only if SMS is used.
 
 `Sms__Provider` picks the region's gateway (an `ISmsGateway` with that name). Empty: OTP sends fail with
 `OTP_TEMPORARILY_UNAVAILABLE`. An unknown name stops the API at startup.

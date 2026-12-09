@@ -19,7 +19,8 @@ One `UserAccount` per person. A person may be staff in one tenant and a guardian
   token alone; they are verified server-side (cached 60 s).
 - **Refresh token**: opaque 256-bit random, stored **hashed** (SHA-256) on `Session`, **rotated on every
   use**. Reuse of an already-rotated refresh token → whole session revoked (`REFRESH_TOKEN_REUSED`).
-  Lifetimes: staff 12 h sliding / 7 d absolute; platform 8 h absolute; guardian 60 d sliding.
+  Lifetimes: staff 12 h sliding / 7 d absolute; platform 8 h absolute; guardian 60 d sliding / 365 d absolute.
+  With school codes (ADR-0021): guardian 120 d sliding, and each refresh on the registered phone moves the absolute end.
 - **Revocation**: setting `Session.revokedAt` + publishing `sid` to a Redis denylist (TTL = access-token
   lifetime) so revocation takes effect within seconds on every API instance and on SignalR connect.
   Revocation pushes `session.revoked` to the device over SignalR and FCM.
@@ -77,7 +78,9 @@ OTP verify (purpose=login) on device B while device A is active
   │       `device.transferred`, push `session.revoked` to A, notify guardian
   └─ Buy additional license → POST /v1/auth/device-conflict/limited-session {conflictToken}
         → limited session (scope guardian.license_purchase, 30 min, device B) that can only buy a seat
-          and create an invitation for a *different* phone number. The new person then redeems the
+          and create an invitation for a *different* phone number. It can read its own profile and
+          `/v1/me/invitation-options` (schools, children's first names and classes), not
+          `/v1/me/children`. The new person then redeems the
           invitation on device B under their own account.
 ```
 

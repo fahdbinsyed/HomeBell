@@ -1,7 +1,7 @@
 # Launch checklist (what is left before the pilots)
 
 For a developer picking up HomeBell. Status as of 2026-11-29, branch `phases-3-8-server` (PR #1).
-Pilots: Saudi Arabia (`ksa`, hosted in KSA, SMS via STC) and India (`india`, hosted in India, SMS via Jio).
+Pilots: Saudi Arabia (`ksa`, hosted in KSA, sign-in method: item 1) and India (`india`, hosted in India, sign-in method: item 1).
 
 Read first: `docs/architecture/00-overview.md`, `docs/runbooks/deployment.md`,
 `docs/OVERNIGHT-2026-11-29.md` (what was built and what is known to be open).
@@ -13,6 +13,12 @@ where it goes in the code, and when it is done.
 ## Must have before any real user
 
 ### 1. SMS adapters (STC, Jio) — blocks guardian sign-in
+
+> December 2026: the team no longer wants STC or Jio. Proposed replacement: school codes
+> ([plan](../architecture/14-school-codes-plan.md), ADR-0021). The server,
+> school portal and parent app are built (set `GuardianSignIn__Method=school_code` in both regions). Nothing has run on a
+> real phone yet: scan, letter link, invitation approval and move QR must pass on Android and iPhone first. The stores'
+> reviewers also need a sign-in code that works during the review. Steps: [pilot guide](pilot-school-codes.md).
 
 Without them, every OTP send returns `OTP_TEMPORARILY_UNAVAILABLE` and no guardian can sign in.
 
@@ -59,10 +65,13 @@ The guardian app has only run in simulators and with mocks for store and push.
 - **Code / build**: EAS builds (`apps/mobile-guardian/eas.json`). The `production` profile has
   `EXPO_PUBLIC_HB_API_MODE=real` but no `EXPO_PUBLIC_HB_API_BASE_URL`; see the decision "One app, two
   regions" below. Universal links need `apple-app-site-association` and `assetlinks.json` served on
-  `homebell.app` (`app.json` already declares `applinks:homebell.app`).
+  `homebell.app` (`app.json` already declares `applinks:homebell.app`), for `/invite` and `/sign-in`, and a page at
+  `/sign-in` that says how to install the app, for people who scan without it.
 - **Run**: the Maestro flows in `apps/mobile-guardian/e2e/` (sign-in and pickup, invitation, device
   conflict) on real phones against a staging API; then the manual checks in Phase 4 of
   `docs/architecture/12-delivery-phases.md` (location rule, background and lock screen, poor network).
+  With school codes, the SMS sign-in flows do not apply: run the real-phone checks in the
+  [pilot guide](pilot-school-codes.md).
 - **Done when**: every flow passes on both platforms in both countries, against staging.
 
 ## Needed for paid seats
@@ -136,8 +145,9 @@ numbers from other countries.
 
 ## Order that unblocks the most
 
-1. Production settings and hosting (2) and the SMS contracts (1) in parallel: nothing can be tried with
-   real people before both.
+1. Production settings and hosting (2) and guardian sign-in (1) in parallel: nothing can be tried with
+   real people before both. With school codes, follow [the pilot guide](pilot-school-codes.md): new app
+   build, `homebell.app` link files, real-phone runs, then 5 to 10 older parents per school.
 2. Device runs (3) as soon as a staging API exists.
 3. Push (5), then store purchases (4, 6): the pilot can start with school-granted seats only.
 4. Decisions 7 and 8 before the second country goes live.
