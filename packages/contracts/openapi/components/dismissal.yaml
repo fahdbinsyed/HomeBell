@@ -406,6 +406,11 @@ DisplayFeed:
         theme:
           type: string
           enum: [light, dark, auto]
+        language:
+          $ref: './common.yaml#/LanguageCode'
+          description: >-
+            The school's default language (TenantSettings.locale): the board shows its labels in it. Older
+            servers leave it out; boards then use English. Names are shown as entered.
     generatedAt:
       $ref: './common.yaml#/Timestamp'
 DisplayEvent:

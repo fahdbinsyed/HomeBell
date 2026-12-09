@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: HomeBell API
-  version: 1.6.0
+  version: 1.10.0
   summary: Multi-tenant school pickup and dismissal platform.
   description: |
     HomeBell API v1 — the single source of truth for frontend and backend (ADR-0004).
@@ -305,6 +305,12 @@ paths:
                 $ref: '#/components/schemas/OtpChallenge'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '409':
+          description: SIGN_IN_METHOD_DISABLED.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '422':
           description: PHONE_NOT_SUPPORTED.
           content:
@@ -344,6 +350,12 @@ paths:
                 $ref: '#/components/schemas/OtpChallenge'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: SIGN_IN_METHOD_DISABLED.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':
@@ -378,6 +390,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+        '409':
+          description: SIGN_IN_METHOD_DISABLED.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '410':
           description: OTP_EXPIRED or OTP_ATTEMPTS_EXCEEDED.
           content:
@@ -396,6 +414,101 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /v1/auth/guardian-sign-in-options:
+    get:
+      tags:
+        - Auth
+      operationId: guardianSignInOptions
+      summary: Guardian sign-in method of this deployment
+      security: []
+      responses:
+        '200':
+          description: Options.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuardianSignInOptions'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/auth/sign-in-codes/preview:
+    post:
+      tags:
+        - Auth
+      operationId: previewSignInCode
+      summary: Show the school of a code before confirming (does not use the code)
+      security: []
+      x-rate-limit: sign-in-code
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignInCodePreviewRequest'
+      responses:
+        '200':
+          description: Preview.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignInCodePreview'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          description: SIGN_IN_METHOD_DISABLED.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: SIGN_IN_CODE_INVALID (the same answer for an unknown number and a wrong, expired, used or revoked code).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/auth/sign-in-codes/redeem:
+    post:
+      tags:
+        - Auth
+      operationId: redeemSignInCode
+      summary: Use a code and sign in on this device
+      description: 'Not replayed through Idempotency-Key: the response holds session tokens. Activates only the profile the code was issued for, never profiles in other schools. A `desk` number and QR are one code; using one ends both.'
+      security: []
+      x-rate-limit: sign-in-code
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignInCodeRedeemRequest'
+      responses:
+        '200':
+          description: Signed in, or `device_conflict` when the account is active on another device. Never `no_account`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OtpVerifyResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          description: SIGN_IN_METHOD_DISABLED, or SIGN_IN_CODE_NEEDS_SUPPORT (only after the code was proven valid).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: SIGN_IN_CODE_INVALID (the same answer for an unknown number and a wrong, expired, used or revoked code).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/auth/device-transfer:
     post:
       tags:
@@ -519,6 +632,32 @@ paths:
                 $ref: '#/components/schemas/Me'
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /v1/auth/me/language:
+    patch:
+      tags:
+        - Auth
+      operationId: updateMyLanguage
+      summary: Set a school staff member's language
+      description: Staff sessions only (guardians use `PATCH /v1/me/profile`; the owner panel is English only). The language must be offered by this deployment (`LanguageCode`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffLanguageUpdate'
+      responses:
+        '200':
+          description: Current user with the new language.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /v1/auth/realtime-tickets:
     post:
       tags:
@@ -577,6 +716,133 @@ paths:
                 $ref: '#/components/schemas/Problem'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/invitations/claims/status:
+    post:
+      tags:
+        - Invitations
+      operationId: invitationClaimStatus
+      summary: Has the claim been approved yet? (the token stays in the body)
+      security: []
+      x-rate-limit: claim-status
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationClaimTokenRequest'
+      responses:
+        '200':
+          description: Claim state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationClaimState'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          description: SIGN_IN_METHOD_DISABLED.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '410':
+          description: INVITATION_EXPIRED or INVITATION_REVOKED (also for an unknown token).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/invitations/claims/complete:
+    post:
+      tags:
+        - Invitations
+      operationId: completeInvitationClaim
+      summary: Sign in after the claim was approved
+      security: []
+      x-rate-limit: sign-in-code
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationClaimTokenRequest'
+      responses:
+        '200':
+          description: Signed in, or `device_conflict`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OtpVerifyResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          description: SIGN_IN_METHOD_DISABLED, INVITATION_NOT_APPROVED or INVITATION_ACCOUNT_EXISTS (checked again before a phone is let in).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '410':
+          description: INVITATION_EXPIRED, INVITATION_ALREADY_USED or INVITATION_REVOKED (also for an unknown token).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/invitations/{invitationId}/claim:
+    post:
+      tags:
+        - Invitations
+      operationId: claimInvitation
+      summary: Claim an invitation without OTP; the primary guardian or the school then approves this phone
+      security: []
+      x-rate-limit: sign-in-code
+      parameters:
+        - name: invitationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/DeviceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationClaimRequest'
+      responses:
+        '202':
+          description: Waiting for approval. No session yet.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationClaimCreated'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: SIGN_IN_METHOD_DISABLED, or INVITATION_ACCOUNT_EXISTS (sign in first, then claim from inside the account).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          description: INVITATION_PHONE_MISMATCH (5 wrong numbers revoke the invitation).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/invitations/{invitationId}/otp:
     post:
       tags:
@@ -608,6 +874,12 @@ paths:
                 $ref: '#/components/schemas/OtpChallenge'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: SIGN_IN_METHOD_DISABLED.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '410':
           $ref: '#/components/responses/Gone'
         '422':
@@ -652,7 +924,11 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          $ref: '#/components/responses/Conflict'
+          description: SIGN_IN_METHOD_DISABLED, or another state conflict; see `code` (e.g. IDEMPOTENCY_IN_PROGRESS).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '410':
           $ref: '#/components/responses/Gone'
         '422':
@@ -665,6 +941,7 @@ paths:
         - Guardian
       operationId: getMyProfile
       summary: Guardian profile
+      description: Allowed for full sessions and for the limited `guardian.license_purchase` scope.
       parameters:
         - $ref: '#/components/parameters/DeviceId'
       responses:
@@ -946,6 +1223,159 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /v1/me/sign-in-codes/redeem:
+    post:
+      tags:
+        - Guardian
+      operationId: addWithSignInCode
+      summary: Add a school to the signed-in account with a school code
+      description: The code must belong to the signed-in account (same user and number). Full sessions only.
+      x-rate-limit: sign-in-code
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignInCodePreviewRequest'
+      responses:
+        '200':
+          description: Profile added.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignInCodeAdded'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: SIGN_IN_METHOD_DISABLED.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: SIGN_IN_CODE_INVALID (also for another person's code).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/me/invitation-claims:
+    post:
+      tags:
+        - Guardian
+      operationId: claimInvitationFromAccount
+      summary: Claim an invitation from inside the invited account
+      x-rate-limit: sign-in-code
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationLookupRequest'
+      responses:
+        '202':
+          description: Waiting for approval.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationClaimState'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: INVITATION_NOT_FOUND (also for another person's invitation).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: SIGN_IN_METHOD_DISABLED.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/me/device-move-codes:
+    post:
+      tags:
+        - Guardian
+      operationId: createDeviceMoveCode
+      summary: Show a QR on this phone that moves the account to a new phone
+      description: The old phone starts the move, so nobody can send approval requests to it. Works for accounts in several schools. The new phone uses the code like a desk QR and confirms the transfer. Full sessions only.
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+      responses:
+        '201':
+          description: Move code. Shown once; a new one cancels the old one.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceMoveCode'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: SIGN_IN_METHOD_DISABLED or DEVICE_TRANSFER_COOLDOWN (`meta.cooldownEndsAt`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/me/guardians/{guardianId}/phone-approval:
+    post:
+      tags:
+        - GuardianLicensing
+      operationId: decidePhoneApproval
+      summary: Approve or refuse the phone that claimed an invitation
+      parameters:
+        - $ref: '#/components/parameters/GuardianIdPath'
+        - $ref: '#/components/parameters/DeviceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhoneApprovalRequest'
+      responses:
+        '200':
+          description: Decided.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdditionalGuardian'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: CONFLICT (no such claim is waiting) or INVITATION_ACCOUNT_EXISTS (checked again before a phone is let in).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /v1/me/push-tokens:
     post:
       tags:
@@ -1178,6 +1608,28 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AdditionalGuardianList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /v1/me/invitation-options:
+    get:
+      tags:
+        - GuardianLicensing
+      operationId: listMyInvitationOptions
+      summary: Schools and children the caller can invite an additional guardian for
+      description: Schools where the caller is an active primary guardian. Allowed for full sessions and for the limited `guardian.license_purchase` scope, which cannot read `/v1/me/children`.
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+      responses:
+        '200':
+          description: Invitation options.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationOptions'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -2328,6 +2780,156 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /v1/t/{tenantId}/sign-in-codes/batch:
+    post:
+      tags:
+        - Guardians
+      operationId: issueSignInCodesBatch
+      summary: Issue link codes for several guardians (printed letters)
+      description: Permission `school.guardians.sign_in_codes`.
+      parameters:
+        - $ref: '#/components/parameters/TenantId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignInCodeBatchRequest'
+      responses:
+        '201':
+          description: Codes. Shown once.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignInCodeBatchResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: SIGN_IN_METHOD_DISABLED.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /v1/t/{tenantId}/guardians/{guardianId}/sign-in-codes:
+    get:
+      tags:
+        - Guardians
+      operationId: listSignInCodes
+      summary: A guardian's sign-in codes (newest first, no secrets) and any phone waiting for approval
+      parameters:
+        - $ref: '#/components/parameters/TenantId'
+        - $ref: '#/components/parameters/GuardianIdPath'
+      responses:
+        '200':
+          description: Codes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignInCodeList'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags:
+        - Guardians
+      operationId: issueSignInCode
+      summary: Issue a sign-in code (cancels open ones)
+      description: 'Permission `school.guardians.sign_in_codes`. No Idempotency-Key: a retry issues a new code and cancels the old one, and secrets are not kept for replay.'
+      parameters:
+        - $ref: '#/components/parameters/TenantId'
+        - $ref: '#/components/parameters/GuardianIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IssueSignInCodeRequest'
+      responses:
+        '201':
+          description: Code. The secret is shown once; only its hash is stored.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignInCodeCreated'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: SIGN_IN_METHOD_DISABLED, GUARDIAN_BLOCKED or GUARDIAN_DEACTIVATED, or CONFLICT (an additional guardian who has not been approved uses the invitation).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /v1/t/{tenantId}/guardians/{guardianId}/sign-in-codes/{codeId}/revoke:
+    post:
+      tags:
+        - Guardians
+      operationId: revokeSignInCode
+      summary: Revoke an open sign-in code
+      parameters:
+        - $ref: '#/components/parameters/TenantId'
+        - $ref: '#/components/parameters/GuardianIdPath'
+        - name: codeId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Revoked.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignInCode'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: CONFLICT (not open).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /v1/t/{tenantId}/guardians/{guardianId}/phone-approval:
+    post:
+      tags:
+        - Guardians
+      operationId: schoolDecidePhoneApproval
+      summary: Approve or refuse a claimed invitation for the school
+      parameters:
+        - $ref: '#/components/parameters/TenantId'
+        - $ref: '#/components/parameters/GuardianIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhoneApprovalRequest'
+      responses:
+        '204':
+          $ref: '#/components/responses/NoContent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: CONFLICT (no such claim is waiting) or INVITATION_ACCOUNT_EXISTS (checked again before a phone is let in).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /v1/t/{tenantId}/guardians/{guardianId}/send-welcome:
     post:
       tags:
@@ -2344,6 +2946,12 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: SIGN_IN_METHOD_DISABLED (school codes replace the SMS; use the letter codes).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/t/{tenantId}/license-seats/grants:
@@ -4381,6 +4989,7 @@ components:
         - school.guardians.read
         - school.guardians.write
         - school.guardians.block
+        - school.guardians.sign_in_codes
         - school.devices.override
         - school.displays.manage
         - school.queue.read
@@ -4496,8 +5105,10 @@ components:
         - other
     InvitationState:
       type: string
+      description: awaiting_approval = claimed without OTP, waiting for the primary guardian or the school (ADR-0021).
       enum:
         - pending
+        - awaiting_approval
         - redeemed
         - expired
         - revoked
@@ -4593,6 +5204,7 @@ components:
         - pickup_reminder
         - access_changed
         - invitation_redeemed
+        - phone_approval_needed
         - device_transferred
         - license_expiring
         - tenant_notice
@@ -4642,6 +5254,11 @@ components:
         - otp.verified
         - otp.failed
         - otp.locked
+        - sign_in_code.issued
+        - sign_in_code.used
+        - sign_in_code.failed
+        - sign_in_code.revoked
+        - device.move_code_created
         - device.registered
         - device.transferred
         - device.transfer_denied
@@ -4656,6 +5273,7 @@ components:
         - invitation.created
         - invitation.resent
         - invitation.redeemed
+        - invitation.claimed
         - invitation.revoked
         - seat.purchased
         - seat.granted
@@ -4737,6 +5355,9 @@ components:
         - OTP_CHALLENGE_NOT_FOUND
         - OTP_TEMPORARILY_UNAVAILABLE
         - PHONE_NOT_SUPPORTED
+        - SIGN_IN_METHOD_DISABLED
+        - SIGN_IN_CODE_INVALID
+        - SIGN_IN_CODE_NEEDS_SUPPORT
         - DEVICE_ID_REQUIRED
         - DEVICE_REVOKED
         - DEVICE_MISMATCH
@@ -4775,6 +5396,8 @@ components:
         - INVITATION_ALREADY_USED
         - INVITATION_REVOKED
         - INVITATION_PHONE_MISMATCH
+        - INVITATION_ACCOUNT_EXISTS
+        - INVITATION_NOT_APPROVED
         - NO_AVAILABLE_SEAT
         - SEAT_REASSIGNMENT_LIMIT
         - INVALID_VALIDITY_WINDOW
@@ -4885,6 +5508,11 @@ components:
           $ref: '#/components/schemas/Uuid'
         scope:
           $ref: '#/components/schemas/SessionScope'
+    LanguageCode:
+      type: string
+      pattern: ^[a-z]{2,3}$
+      description: 'A language HomeBell ships (`en`, `ar`, `ta`; more arrive with app releases, ADR-0022). The server refuses a language this deployment does not offer: draft (unreviewed) languages are offered in development only.'
+      example: ar
     IanaTimezone:
       type: string
       maxLength: 64
@@ -4920,6 +5548,13 @@ components:
           $ref: '#/components/schemas/OperationalMode'
         timezone:
           $ref: '#/components/schemas/IanaTimezone'
+        languages:
+          type: array
+          items:
+            $ref: '#/components/schemas/LanguageCode'
+          description: Languages the school turned on (TenantSettings.languages). Always returned by the server.
+        defaultLanguage:
+          $ref: '#/components/schemas/LanguageCode'
     GuardianProfileSummary:
       type: object
       required:
@@ -4947,6 +5582,13 @@ components:
             - string
             - 'null'
           format: date-time
+        languages:
+          type: array
+          items:
+            $ref: '#/components/schemas/LanguageCode'
+          description: Languages the school turned on (TenantSettings.languages). Always returned by the server.
+        defaultLanguage:
+          $ref: '#/components/schemas/LanguageCode'
     Me:
       type: object
       required:
@@ -4974,6 +5616,12 @@ components:
         locale:
           type: string
           example: en
+          description: The person's chosen language, else `en`. Apps pick the language to show with `preferredLocale`.
+        preferredLocale:
+          description: 'The language the person chose, or null when they never chose one: then each school''s `defaultLanguage` applies (notifications follow the same rule).'
+          oneOf:
+            - $ref: '#/components/schemas/LanguageCode'
+            - type: 'null'
         session:
           type: object
           required:
@@ -5374,7 +6022,7 @@ components:
       properties:
         conflictToken:
           type: string
-          description: Single use, 5 min. Proves OTP was completed on the new device.
+          description: Single use, 5 min. Proves an OTP or a school code was completed on the new device.
         expiresAt:
           $ref: '#/components/schemas/Timestamp'
         activeDevice:
@@ -5436,6 +6084,84 @@ components:
           authenticated: '#/components/schemas/OtpVerifyAuthenticated'
           device_conflict: '#/components/schemas/OtpVerifyDeviceConflict'
           no_account: '#/components/schemas/OtpVerifyNoAccount'
+    GuardianSignInMethod:
+      type: string
+      description: Deployment setting (ADR-0021).
+      enum:
+        - otp
+        - school_code
+    GuardianSignInOptions:
+      type: object
+      required:
+        - method
+      properties:
+        method:
+          $ref: '#/components/schemas/GuardianSignInMethod'
+    SignInCodeProof:
+      type: string
+      enum:
+        - qr
+        - number
+        - code
+      description: qr = secret from a scanned QR; number = 8-digit desk number; code = 10-character link or letter code.
+    SignInCodePreviewRequest:
+      type: object
+      required:
+        - proof
+        - secret
+      properties:
+        proof:
+          $ref: '#/components/schemas/SignInCodeProof'
+        secret:
+          type: string
+          minLength: 8
+          maxLength: 64
+        phone:
+          description: Required for `number` and, when redeeming, for `code`. Ignored for `qr` and inside an account.
+          oneOf:
+            - $ref: '#/components/schemas/PhoneE164'
+            - type: 'null'
+    SignInCodePreview:
+      type: object
+      required:
+        - purpose
+        - phoneRequired
+        - expiresAt
+      properties:
+        purpose:
+          type: string
+          enum:
+            - sign_in
+            - device_move
+        tenantName:
+          type:
+            - string
+            - 'null'
+          description: Null for a device move. Never a child's name.
+        phoneRequired:
+          type: boolean
+        expiresAt:
+          $ref: '#/components/schemas/Timestamp'
+    SignInCodeRedeemRequest:
+      type: object
+      required:
+        - proof
+        - secret
+        - device
+      properties:
+        proof:
+          $ref: '#/components/schemas/SignInCodeProof'
+        secret:
+          type: string
+          minLength: 8
+          maxLength: 64
+        phone:
+          description: Required for `number` and `code`; ignored for `qr`.
+          oneOf:
+            - $ref: '#/components/schemas/PhoneE164'
+            - type: 'null'
+        device:
+          $ref: '#/components/schemas/DeviceInfo'
     DeviceConflictTokenRequest:
       type: object
       required:
@@ -5486,6 +6212,13 @@ components:
       properties:
         refreshToken:
           type: string
+    StaffLanguageUpdate:
+      type: object
+      required:
+        - locale
+      properties:
+        locale:
+          $ref: '#/components/schemas/LanguageCode'
     RealtimeTicketRequest:
       type: object
       required:
@@ -5570,6 +6303,56 @@ components:
           $ref: '#/components/schemas/GuardianValidity'
         expiresAt:
           $ref: '#/components/schemas/Timestamp'
+    InvitationClaimTokenRequest:
+      type: object
+      required:
+        - claimToken
+      properties:
+        claimToken:
+          type: string
+    InvitationClaimState:
+      type: object
+      required:
+        - state
+        - expiresAt
+      properties:
+        state:
+          type: string
+          enum:
+            - awaiting_approval
+            - approved
+        expiresAt:
+          $ref: '#/components/schemas/Timestamp'
+    InvitationClaimRequest:
+      type: object
+      required:
+        - code
+        - phone
+        - device
+      properties:
+        code:
+          type: string
+          minLength: 10
+          maxLength: 16
+        phone:
+          $ref: '#/components/schemas/PhoneE164'
+        device:
+          $ref: '#/components/schemas/DeviceInfo'
+        fullName:
+          $ref: '#/components/schemas/PersonName'
+        termsVersion:
+          type: string
+    InvitationClaimCreated:
+      type: object
+      required:
+        - claimToken
+        - expiresAt
+      properties:
+        claimToken:
+          type: string
+          description: Bound to this install. It can only ask for the state and, once approved, sign in. Expires with the invitation.
+        expiresAt:
+          $ref: '#/components/schemas/Timestamp'
     InvitationOtpRequest:
       type: object
       required:
@@ -5606,8 +6389,7 @@ components:
         fullName:
           $ref: '#/components/schemas/PersonName'
         locale:
-          type: string
-          maxLength: 10
+          $ref: '#/components/schemas/LanguageCode'
     TermsAcceptanceRequest:
       type: object
       required:
@@ -5934,6 +6716,141 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DeviceTransferRecord'
+    SignInCodeAdded:
+      type: object
+      required:
+        - activatedProfiles
+      properties:
+        activatedProfiles:
+          type: array
+          items:
+            $ref: '#/components/schemas/GuardianProfileSummary'
+    DeviceMoveCode:
+      type: object
+      required:
+        - url
+        - expiresAt
+      properties:
+        url:
+          type: string
+          format: uri
+          description: Content of the QR. The secret is after `#`, so it never reaches a web server.
+        expiresAt:
+          $ref: '#/components/schemas/Timestamp'
+    PhoneApprovalRequest:
+      type: object
+      required:
+        - claimId
+        - decision
+      properties:
+        claimId:
+          description: The claim that was shown, so a decision never applies to another phone.
+          $ref: '#/components/schemas/Uuid'
+        decision:
+          type: string
+          enum:
+            - approve
+            - refuse
+          description: refuse revokes the invitation; resend creates a new one.
+    InvitationClaim:
+      type: object
+      required:
+        - claimId
+        - platform
+        - model
+        - claimedAt
+      description: The phone that claimed the invitation.
+      properties:
+        claimId:
+          $ref: '#/components/schemas/Uuid'
+        platform:
+          $ref: '#/components/schemas/DevicePlatform'
+        model:
+          type: string
+        claimedAt:
+          $ref: '#/components/schemas/Timestamp'
+    InvitationStatus:
+      type: object
+      required:
+        - id
+        - state
+        - expiresAt
+        - createdAt
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        state:
+          $ref: '#/components/schemas/InvitationState'
+        expiresAt:
+          $ref: '#/components/schemas/Timestamp'
+        createdAt:
+          $ref: '#/components/schemas/Timestamp'
+        redeemedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        claim:
+          description: Set while the state is `awaiting_approval`.
+          oneOf:
+            - $ref: '#/components/schemas/InvitationClaim'
+            - type: 'null'
+    AdditionalGuardian:
+      type: object
+      description: Primary guardian's view of a delegate they manage.
+      required:
+        - guardianId
+        - tenantId
+        - fullName
+        - maskedPhone
+        - relationship
+        - state
+        - students
+        - validity
+        - seatId
+      properties:
+        guardianId:
+          $ref: '#/components/schemas/Uuid'
+        tenantId:
+          $ref: '#/components/schemas/Uuid'
+        fullName:
+          type: string
+        maskedPhone:
+          $ref: '#/components/schemas/MaskedPhone'
+        relationship:
+          $ref: '#/components/schemas/Relationship'
+        state:
+          $ref: '#/components/schemas/GuardianState'
+        students:
+          type: array
+          items:
+            type: object
+            required:
+              - studentId
+              - firstName
+            properties:
+              studentId:
+                $ref: '#/components/schemas/Uuid'
+              firstName:
+                type: string
+        validity:
+          $ref: '#/components/schemas/GuardianValidity'
+        seatId:
+          $ref: '#/components/schemas/Uuid'
+        invitation:
+          oneOf:
+            - $ref: '#/components/schemas/InvitationStatus'
+            - type: 'null'
+        activatedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        lastPickupAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
     PushTokenRegistration:
       type: object
       required:
@@ -6139,83 +7056,6 @@ components:
           oneOf:
             - $ref: '#/components/schemas/LicenseSeat'
             - type: 'null'
-    InvitationStatus:
-      type: object
-      required:
-        - id
-        - state
-        - expiresAt
-        - createdAt
-      properties:
-        id:
-          $ref: '#/components/schemas/Uuid'
-        state:
-          $ref: '#/components/schemas/InvitationState'
-        expiresAt:
-          $ref: '#/components/schemas/Timestamp'
-        createdAt:
-          $ref: '#/components/schemas/Timestamp'
-        redeemedAt:
-          type:
-            - string
-            - 'null'
-          format: date-time
-    AdditionalGuardian:
-      type: object
-      description: Primary guardian's view of a delegate they manage.
-      required:
-        - guardianId
-        - tenantId
-        - fullName
-        - maskedPhone
-        - relationship
-        - state
-        - students
-        - validity
-        - seatId
-      properties:
-        guardianId:
-          $ref: '#/components/schemas/Uuid'
-        tenantId:
-          $ref: '#/components/schemas/Uuid'
-        fullName:
-          type: string
-        maskedPhone:
-          $ref: '#/components/schemas/MaskedPhone'
-        relationship:
-          $ref: '#/components/schemas/Relationship'
-        state:
-          $ref: '#/components/schemas/GuardianState'
-        students:
-          type: array
-          items:
-            type: object
-            required:
-              - studentId
-              - firstName
-            properties:
-              studentId:
-                $ref: '#/components/schemas/Uuid'
-              firstName:
-                type: string
-        validity:
-          $ref: '#/components/schemas/GuardianValidity'
-        seatId:
-          $ref: '#/components/schemas/Uuid'
-        invitation:
-          oneOf:
-            - $ref: '#/components/schemas/InvitationStatus'
-            - type: 'null'
-        activatedAt:
-          type:
-            - string
-            - 'null'
-          format: date-time
-        lastPickupAt:
-          type:
-            - string
-            - 'null'
-          format: date-time
     AdditionalGuardianList:
       type: object
       required:
@@ -6225,6 +7065,54 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AdditionalGuardian'
+    InvitationOptionChild:
+      type: object
+      required:
+        - studentId
+        - firstName
+        - className
+      properties:
+        studentId:
+          $ref: '#/components/schemas/Uuid'
+        firstName:
+          type: string
+        preferredName:
+          type:
+            - string
+            - 'null'
+        className:
+          type: string
+        sectionName:
+          type:
+            - string
+            - 'null'
+    InvitationOptionSchool:
+      type: object
+      required:
+        - tenantId
+        - tenantName
+        - canPurchaseSeats
+        - children
+      properties:
+        tenantId:
+          $ref: '#/components/schemas/Uuid'
+        tenantName:
+          type: string
+        canPurchaseSeats:
+          type: boolean
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvitationOptionChild'
+    InvitationOptions:
+      type: object
+      required:
+        - schools
+      properties:
+        schools:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvitationOptionSchool'
     LocalDate:
       type: string
       format: date
@@ -6667,8 +7555,16 @@ components:
             staffMfaRequired:
               type: boolean
         locale:
-          type: string
-          maxLength: 10
+          $ref: '#/components/schemas/LanguageCode'
+          description: The school's default language. Must be one of `languages`.
+        languages:
+          type: array
+          minItems: 1
+          maxItems: 10
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/LanguageCode'
+          description: 'Languages the school turns on; each guardian and staff member picks one of them. Optional on save for older clients: omitted keeps the saved list (and adds `locale` if missing). Always returned.'
     Section:
       type: object
       required:
@@ -7321,6 +8217,141 @@ components:
           $ref: '#/components/schemas/CooldownOverrideReason'
         note:
           $ref: '#/components/schemas/Note'
+    SignInCodeBatchRequest:
+      type: object
+      required:
+        - guardianIds
+      properties:
+        guardianIds:
+          type: array
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/Uuid'
+    SignInCodeKind:
+      type: string
+      description: desk = QR and number shown at school (15 min); link = link or printed letter (72 h).
+      enum:
+        - desk
+        - link
+    SignInCodeState:
+      type: string
+      enum:
+        - open
+        - used
+        - expired
+        - revoked
+        - locked
+    SignInCode:
+      type: object
+      required:
+        - id
+        - kind
+        - state
+        - createdAt
+        - createdBy
+        - expiresAt
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        kind:
+          $ref: '#/components/schemas/SignInCodeKind'
+        state:
+          $ref: '#/components/schemas/SignInCodeState'
+        createdAt:
+          $ref: '#/components/schemas/Timestamp'
+        createdBy:
+          type: string
+          description: Display name of the staff member.
+        expiresAt:
+          $ref: '#/components/schemas/Timestamp'
+        usedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        usedOnModel:
+          type:
+            - string
+            - 'null'
+          description: Model of the phone that used it.
+    SignInCodeCreated:
+      type: object
+      required:
+        - signInCode
+        - url
+      properties:
+        signInCode:
+          $ref: '#/components/schemas/SignInCode'
+        url:
+          type: string
+          format: uri
+          description: QR content or link. The secret is after `#`, so it never reaches a web server.
+        number:
+          type:
+            - string
+            - 'null'
+          pattern: ^\d{8}$
+          description: '`desk` only.'
+        code:
+          type:
+            - string
+            - 'null'
+          pattern: ^[0-9A-HJKMNP-TV-Z]{10}$
+          description: '`link` only.'
+        cooldownEndsAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: Set when a new phone would have to wait. If it is a new phone, also create a cooldown override (`…/cooldown-overrides`).
+    SignInCodeBatchResult:
+      type: object
+      required:
+        - items
+        - skipped
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required:
+              - guardianId
+              - fullName
+              - created
+            properties:
+              guardianId:
+                $ref: '#/components/schemas/Uuid'
+              fullName:
+                type: string
+              created:
+                $ref: '#/components/schemas/SignInCodeCreated'
+        skipped:
+          type: array
+          description: Unknown guardians, and those a code cannot be issued for.
+          items:
+            $ref: '#/components/schemas/Uuid'
+    SignInCodeList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SignInCode'
+        claim:
+          oneOf:
+            - $ref: '#/components/schemas/InvitationClaim'
+            - type: 'null'
+    IssueSignInCodeRequest:
+      type: object
+      required:
+        - kind
+      properties:
+        kind:
+          $ref: '#/components/schemas/SignInCodeKind'
     GrantSeatsRequest:
       type: object
       required:
@@ -8220,6 +9251,9 @@ components:
                 - light
                 - dark
                 - auto
+            language:
+              $ref: '#/components/schemas/LanguageCode'
+              description: 'The school''s default language (TenantSettings.locale): the board shows its labels in it. Older servers leave it out; boards then use English. Names are shown as entered.'
         generatedAt:
           $ref: '#/components/schemas/Timestamp'
     DisplayEvent:
@@ -9279,14 +10313,14 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
-    Conflict:
-      description: State conflict; see `code` (e.g. DUPLICATE_ACTIVE_REQUEST, INVALID_PICKUP_TRANSITION, IDEMPOTENCY_IN_PROGRESS).
+    Forbidden:
+      description: FORBIDDEN, SCOPE_INSUFFICIENT, FEATURE_NOT_ENTITLED, TENANT_NOT_OPERATIONAL, TENANT_READ_ONLY.
       content:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
-    Forbidden:
-      description: FORBIDDEN, SCOPE_INSUFFICIENT, FEATURE_NOT_ENTITLED, TENANT_NOT_OPERATIONAL, TENANT_READ_ONLY.
+    Conflict:
+      description: State conflict; see `code` (e.g. DUPLICATE_ACTIVE_REQUEST, INVALID_PICKUP_TRANSITION, IDEMPOTENCY_IN_PROGRESS).
       content:
         application/problem+json:
           schema:

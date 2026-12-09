@@ -142,6 +142,7 @@ Permission:
     - school.guardians.read
     - school.guardians.write
     - school.guardians.block
+    - school.guardians.sign_in_codes
     - school.devices.override
     - school.displays.manage
     - school.queue.read
@@ -221,7 +222,19 @@ Relationship:
     ]
 InvitationState:
   type: string
-  enum: [pending, redeemed, expired, revoked]
+  description: awaiting_approval = claimed without OTP, waiting for the primary guardian or the school (ADR-0021).
+  enum: [pending, awaiting_approval, redeemed, expired, revoked]
+GuardianSignInMethod:
+  type: string
+  description: Deployment setting (ADR-0021).
+  enum: [otp, school_code]
+SignInCodeKind:
+  type: string
+  description: desk = QR and number shown at school (15 min); link = link or printed letter (72 h).
+  enum: [desk, link]
+SignInCodeState:
+  type: string
+  enum: [open, used, expired, revoked, locked]
 LicenseSeatState:
   type: string
   enum: [available, assigned, expired, voided]
@@ -279,6 +292,7 @@ NotificationType:
       pickup_reminder,
       access_changed,
       invitation_redeemed,
+      phone_approval_needed,
       device_transferred,
       license_expiring,
       tenant_notice,
@@ -312,6 +326,11 @@ AuditAction:
     - otp.verified
     - otp.failed
     - otp.locked
+    - sign_in_code.issued
+    - sign_in_code.used
+    - sign_in_code.failed
+    - sign_in_code.revoked
+    - device.move_code_created
     - device.registered
     - device.transferred
     - device.transfer_denied
@@ -326,6 +345,7 @@ AuditAction:
     - invitation.created
     - invitation.resent
     - invitation.redeemed
+    - invitation.claimed
     - invitation.revoked
     - seat.purchased
     - seat.granted

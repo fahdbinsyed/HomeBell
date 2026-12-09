@@ -480,8 +480,18 @@ TenantSettings:
         staffMfaRequired:
           type: boolean
     locale:
-      type: string
-      maxLength: 10
+      $ref: './common.yaml#/LanguageCode'
+      description: The school's default language. Must be one of `languages`.
+    languages:
+      type: array
+      minItems: 1
+      maxItems: 10
+      uniqueItems: true
+      items:
+        $ref: './common.yaml#/LanguageCode'
+      description: >-
+        Languages the school turns on; each guardian and staff member picks one of them. Optional on save for older
+        clients: omitted keeps the saved list (and adds `locale` if missing). Always returned.
 TenantSubscriptionView:
   type: object
   required: [state, operationalMode, termStartDate, termEndDate, limits]

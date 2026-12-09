@@ -330,6 +330,70 @@ LicenseSeatList:
       type: array
       items:
         $ref: '#/LicenseSeat'
+InvitationClaim:
+  type: object
+  required: [claimId, platform, model, claimedAt]
+  description: The phone that claimed the invitation.
+  properties:
+    claimId:
+      $ref: './common.yaml#/Uuid'
+    platform:
+      $ref: './enums.yaml#/DevicePlatform'
+    model:
+      type: string
+    claimedAt:
+      $ref: './common.yaml#/Timestamp'
+InvitationClaimRequest:
+  type: object
+  required: [code, phone, device]
+  properties:
+    code:
+      type: string
+      minLength: 10
+      maxLength: 16
+    phone:
+      $ref: './common.yaml#/PhoneE164'
+    device:
+      $ref: './identity.yaml#/DeviceInfo'
+    fullName:
+      $ref: './common.yaml#/PersonName'
+    termsVersion:
+      type: string
+InvitationClaimCreated:
+  type: object
+  required: [claimToken, expiresAt]
+  properties:
+    claimToken:
+      type: string
+      description: Bound to this install. It can only ask for the state and, once approved, sign in. Expires with the invitation.
+    expiresAt:
+      $ref: './common.yaml#/Timestamp'
+InvitationClaimTokenRequest:
+  type: object
+  required: [claimToken]
+  properties:
+    claimToken:
+      type: string
+InvitationClaimState:
+  type: object
+  required: [state, expiresAt]
+  properties:
+    state:
+      type: string
+      enum: [awaiting_approval, approved]
+    expiresAt:
+      $ref: './common.yaml#/Timestamp'
+PhoneApprovalRequest:
+  type: object
+  required: [claimId, decision]
+  properties:
+    claimId:
+      description: The claim that was shown, so a decision never applies to another phone.
+      $ref: './common.yaml#/Uuid'
+    decision:
+      type: string
+      enum: [approve, refuse]
+      description: refuse revokes the invitation; resend creates a new one.
 InvitationStatus:
   type: object
   required: [id, state, expiresAt, createdAt]
@@ -345,6 +409,11 @@ InvitationStatus:
     redeemedAt:
       type: [string, 'null']
       format: date-time
+    claim:
+      description: Set while the state is `awaiting_approval`.
+      oneOf:
+        - $ref: '#/InvitationClaim'
+        - type: 'null'
 AdditionalGuardian:
   type: object
   description: Primary guardian's view of a delegate they manage.
@@ -395,6 +464,42 @@ AdditionalGuardianList:
       type: array
       items:
         $ref: '#/AdditionalGuardian'
+InvitationOptions:
+  type: object
+  required: [schools]
+  properties:
+    schools:
+      type: array
+      items:
+        $ref: '#/InvitationOptionSchool'
+InvitationOptionSchool:
+  type: object
+  required: [tenantId, tenantName, canPurchaseSeats, children]
+  properties:
+    tenantId:
+      $ref: './common.yaml#/Uuid'
+    tenantName:
+      type: string
+    canPurchaseSeats:
+      type: boolean
+    children:
+      type: array
+      items:
+        $ref: '#/InvitationOptionChild'
+InvitationOptionChild:
+  type: object
+  required: [studentId, firstName, className]
+  properties:
+    studentId:
+      $ref: './common.yaml#/Uuid'
+    firstName:
+      type: string
+    preferredName:
+      type: [string, 'null']
+    className:
+      type: string
+    sectionName:
+      type: [string, 'null']
 CreateGuardianInvitationRequest:
   type: object
   required: [tenantId, seatId, fullName, phone, relationship, studentIds, validity]

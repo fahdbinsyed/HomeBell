@@ -231,6 +231,10 @@ ErrorCode:
     - OTP_CHALLENGE_NOT_FOUND
     - OTP_TEMPORARILY_UNAVAILABLE
     - PHONE_NOT_SUPPORTED
+    # school sign-in codes
+    - SIGN_IN_METHOD_DISABLED
+    - SIGN_IN_CODE_INVALID
+    - SIGN_IN_CODE_NEEDS_SUPPORT
     # devices
     - DEVICE_ID_REQUIRED
     - DEVICE_REVOKED
@@ -274,6 +278,8 @@ ErrorCode:
     - INVITATION_ALREADY_USED
     - INVITATION_REVOKED
     - INVITATION_PHONE_MISMATCH
+    - INVITATION_ACCOUNT_EXISTS
+    - INVITATION_NOT_APPROVED
     - NO_AVAILABLE_SEAT
     - SEAT_REASSIGNMENT_LIMIT
     - INVALID_VALIDITY_WINDOW
@@ -292,3 +298,11 @@ ErrorCode:
     - IMPORT_NOT_VALIDATED
     - IMPORT_HAS_ERRORS
     - IMPORT_ALREADY_COMMITTED
+
+LanguageCode:
+  type: string
+  pattern: '^[a-z]{2,3}$'
+  description: >-
+    A language HomeBell ships (`en`, `ar`, `ta`; more arrive with app releases, ADR-0022). The server refuses a
+    language this deployment does not offer: draft (unreviewed) languages are offered in development only.
+  example: ar
