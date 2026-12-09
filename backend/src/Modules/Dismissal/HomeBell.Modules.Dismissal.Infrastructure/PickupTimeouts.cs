@@ -1,6 +1,8 @@
 using HomeBell.BuildingBlocks.Application;
 using HomeBell.BuildingBlocks.Domain.Contract;
+using HomeBell.BuildingBlocks.Domain.Localization;
 using HomeBell.Modules.Dismissal.Domain;
+using HomeBell.Modules.Notifications.Contracts;
 using HomeBell.Modules.Platform.Contracts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -80,8 +82,7 @@ internal sealed class PickupTimeoutSweeper(
                     {
                         case Action.Remind:
                             p.MarkReminderSent(now);
-                            await engine.NotifyGuardiansAsync(p, NotificationType.PickupReminder, "Please confirm pickup",
-                                "Tap \"Confirm picked up\" once your child is with you.", ct2);
+                            await engine.NotifyGuardiansAsync(p, NotificationType.PickupReminder, new NotificationText(NotifyText.PickupReminder), ct2);
                             await engine.TouchAsync(p, ct2);
                             return true;
                         case Action.TimeOut:

@@ -27,7 +27,7 @@ export function DevPanel({
   const [open, setOpen] = useState(false);
   const active = scenarios.find((s) => s.id === current);
   return (
-    <div className="fixed bottom-4 right-4 z-50 text-sm">
+    <div className="fixed bottom-4 end-4 z-50 text-sm">
       {open ? (
         <div
           className="w-80 rounded-xl border border-border bg-surface p-4 shadow-xl"

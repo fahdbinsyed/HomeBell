@@ -298,7 +298,7 @@ public sealed partial class StaffAuthService(
         return $"{new string(chars, 0, 4)}-{new string(chars, 4, 4)}";
     }
 
-    [System.Text.RegularExpressions.GeneratedRegex(@"^\d{6}$")]
+    [System.Text.RegularExpressions.GeneratedRegex(@"^[0-9]{6}$")]
     private static partial System.Text.RegularExpressions.Regex SixDigits();
 
     private sealed record StepToken(Guid UserId, string Audience, string Purpose);

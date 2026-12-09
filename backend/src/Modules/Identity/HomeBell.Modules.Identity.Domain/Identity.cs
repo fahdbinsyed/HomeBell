@@ -28,7 +28,8 @@ public sealed class UserAccount : AggregateRoot
     /// <summary>E.164; guardian sign-in identifier.</summary>
     public string? Phone { get; private set; }
 
-    public string Locale { get; set; } = "en";
+    /// <summary>The language the person chose (ADR-0022); null until they choose, then each school's default applies.</summary>
+    public string? Locale { get; set; }
 
     public bool IsDeactivated { get; private set; }
 
@@ -233,6 +234,9 @@ public sealed class Session : AggregateRoot
 
     public void Touch(DateTimeOffset now) => LastSeenAt = now;
 
+    /// <summary>Moves the absolute end (school codes: the registered phone is still in use).</summary>
+    public void Renew(DateTimeOffset absoluteExpiresAt) => AbsoluteExpiresAt = absoluteExpiresAt;
+
     public void Revoke(string reason, DateTimeOffset at)
     {
         if (RevokedAt is not null)
@@ -416,6 +420,44 @@ public sealed class CooldownOverride : Entity
 }
 
 /// <summary>Nonce of a single-use token that has been spent (device-conflict tokens).</summary>
+/// <summary>QR on the old phone that moves the account to a new one (ADR-0021). Only the hash is stored; one per account.</summary>
+public sealed class DeviceMoveCode
+{
+    public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
+
+    private DeviceMoveCode()
+    {
+    }
+
+    public DeviceMoveCode(Guid id, Guid userId, Guid sessionId, Guid installId, string codeHash, DateTimeOffset createdAt)
+    {
+        Id = id;
+        UserId = userId;
+        SessionId = sessionId;
+        InstallId = installId;
+        CodeHash = codeHash;
+        CreatedAt = createdAt;
+        ExpiresAt = createdAt + Lifetime;
+    }
+
+    public Guid Id { get; private set; }
+
+    public Guid UserId { get; private set; }
+
+    /// <summary>The session and install that showed the QR; the code dies with them.</summary>
+    public Guid SessionId { get; private set; }
+
+    public Guid InstallId { get; private set; }
+
+    public string CodeHash { get; private set; } = string.Empty;
+
+    public DateTimeOffset CreatedAt { get; private set; }
+
+    public DateTimeOffset ExpiresAt { get; private set; }
+
+    public DateTimeOffset? UsedAt { get; private set; }
+}
+
 public sealed class ConsumedToken
 {
     private ConsumedToken()

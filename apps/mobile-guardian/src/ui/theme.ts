@@ -1,6 +1,4 @@
-import { useColorScheme } from 'react-native';
 import {
-  dark,
   font,
   light,
   radius,
@@ -20,7 +18,7 @@ export interface Theme {
 }
 
 export function useTheme(): Theme {
-  const scheme = useColorScheme();
-  const c = scheme === 'dark' ? dark : light;
+  // The app is light only, as in the mockup (docs/architecture/13-mockup-gap-plan.md, decision 3).
+  const c = light;
   return { c, space, radius, font, touchTarget, tone: (t) => c.tones[t] };
 }

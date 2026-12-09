@@ -9,17 +9,9 @@ export default function AuthLayout() {
   return (
     <Stack
       screenOptions={{
-        headerStyle: { backgroundColor: c.surface },
-        headerTintColor: c.text,
+        headerShown: false,
         contentStyle: { backgroundColor: c.bg },
-        headerBackButtonDisplayMode: 'minimal',
       }}
-    >
-      <Stack.Screen name="welcome" options={{ headerShown: false }} />
-      <Stack.Screen name="phone" options={{ title: 'Sign in' }} />
-      <Stack.Screen name="verify" options={{ title: 'Enter code' }} />
-      <Stack.Screen name="device-conflict" options={{ title: 'New phone detected' }} />
-      <Stack.Screen name="no-account" options={{ title: 'No account found' }} />
-    </Stack>
+    />
   );
 }

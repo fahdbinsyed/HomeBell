@@ -24,7 +24,9 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
     <RequireAuth kinds={['platform']} onUnauthenticated={toLogin}>
       {(me) => (
         <AppShell
-          brand={<Logo product="Platform" />}
+          brand={<Logo product="Owner" endorsement={false} tone="accent" />}
+          tone="dark"
+          userName={me.fullName}
           nav={NAV.map((n) => ({
             ...n,
             active: pathname === n.href || pathname.startsWith(`${n.href}/`),

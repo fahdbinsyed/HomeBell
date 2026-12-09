@@ -5,8 +5,6 @@ appId: com.neuxplus.homebell
 - launchApp:
     clearState: true
 - tapOn:
-    id: start-sign-in
-- tapOn:
     id: phone-input
 - inputText: '+15550100001'
 - tapOn:

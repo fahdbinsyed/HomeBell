@@ -44,6 +44,8 @@ internal sealed class SchoolSettingsReader(SchoolsDbContext db, ITenantContext t
             DisplayShowClass = dto.Display.ShowClass,
             DisplayShowSection = dto.Display.ShowSection,
             DisplayTheme = dto.Display.Theme,
+            Languages = dto.EnabledLanguages,
+            DefaultLanguage = dto.Locale,
         };
     }
 }

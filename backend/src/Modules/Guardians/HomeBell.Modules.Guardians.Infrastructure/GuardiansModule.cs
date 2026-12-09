@@ -34,7 +34,12 @@ public sealed class GuardiansModule : IModule
         services.AddSingleton(options);
         services.AddScoped<Licensing>();
         services.AddScoped<ILicenseSeats, LicenseSeats>();
-        services.AddScoped<IGuardianInvitations, GuardianInvitations>();
+        services.AddScoped<GuardianInvitations>();
+        services.AddScoped<IGuardianInvitations>(sp => sp.GetRequiredService<GuardianInvitations>());
+        services.AddScoped<SignInCodes>();
+        services.AddScoped<IGuardianSignInCodes>(sp => sp.GetRequiredService<SignInCodes>());
+        services.AddScoped<InvitationClaims>();
+        services.AddScoped<IInvitationClaims>(sp => sp.GetRequiredService<InvitationClaims>());
         services.AddScoped<IGuardianAccessEvents, GuardianAccessEvents>();
         services.AddScoped<IGuardianExpirySweep, GuardianExpirySweep>();
         if (options.ExpiryWorkerEnabled && !string.IsNullOrWhiteSpace(configuration.GetConnectionString("Database")))
@@ -48,6 +53,7 @@ public sealed class GuardiansModule : IModule
         GuardianEndpoints.Map(endpoints);
         MeEndpoints.Map(endpoints);
         LicensingEndpoints.Map(endpoints);
+        SignInCodeEndpoints.Map(endpoints);
     }
 }
 
@@ -64,6 +70,8 @@ public sealed class GuardiansDbContext(DbContextOptions<GuardiansDbContext> opti
     public DbSet<LicenseSeat> Seats => Set<LicenseSeat>();
 
     public DbSet<GuardianInvitation> Invitations => Set<GuardianInvitation>();
+
+    public DbSet<GuardianSignInCode> SignInCodes => Set<GuardianSignInCode>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder)
     {
@@ -110,25 +118,57 @@ public sealed class GuardiansDbContext(DbContextOptions<GuardiansDbContext> opti
             e.HasKey(x => x.Id);
             e.HasIndex(x => x.CodeHash).IsUnique();
             e.HasIndex(x => new { x.TenantId, x.GuardianId });
+            e.HasIndex(x => x.ClaimTokenHash).IsUnique().HasFilter("claim_token_hash IS NOT NULL");
+            e.Property(x => x.ClaimTokenHash).HasMaxLength(64);
+            e.Property(x => x.ClaimPlatform).HasMaxLength(16);
+            e.Property(x => x.ClaimModel).HasMaxLength(100);
+            e.Property(x => x.ClaimOsVersion).HasMaxLength(50);
+            e.Property(x => x.ClaimAppVersion).HasMaxLength(50);
+            e.Property(x => x.ClaimFullName).HasMaxLength(120);
+            e.Property(x => x.ClaimTermsVersion).HasMaxLength(32);
             e.Property(x => x.CodeHash).HasMaxLength(64);
             e.Property(x => x.FullName).HasMaxLength(120);
             e.Property(x => x.Phone).HasMaxLength(16);
             e.Property(x => x.Relationship).HasMaxLength(24);
+            e.Property(x => x.State).HasMaxLength(24);
+        });
+        modelBuilder.Entity<GuardianSignInCode>(e =>
+        {
+            e.ToTable("guardian_sign_in_code");
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.TenantId, x.GuardianId });
+            e.HasIndex(x => x.GuardianId, "ux_sign_in_code_one_open").IsUnique().HasFilter("state = 'open'");
+            e.HasIndex(x => x.QrHash).IsUnique().HasFilter("qr_hash IS NOT NULL");
+            e.HasIndex(x => x.CodeHash).IsUnique().HasFilter("code_hash IS NOT NULL");
+            e.HasIndex(x => x.ExpiresAt);
+            e.Property(x => x.Kind).HasMaxLength(16);
             e.Property(x => x.State).HasMaxLength(16);
+            e.Property(x => x.QrHash).HasMaxLength(64);
+            e.Property(x => x.NumberHash).HasMaxLength(64);
+            e.Property(x => x.CodeHash).HasMaxLength(64);
+            e.Property(x => x.CreatedByName).HasMaxLength(200);
+            e.Property(x => x.UsedOnModel).HasMaxLength(100);
         });
     }
 }
 
-internal sealed class GuardianProfileDirectory(GuardiansDbContext db, ITenantContext tenant, IClock clock) : IGuardianProfileDirectory
+internal sealed class GuardianProfileDirectory(GuardiansDbContext db, ITenantContext tenant, GuardianSignInSettings signIn, IClock clock) : IGuardianProfileDirectory
 {
-    public async Task<IReadOnlyList<GuardianProfileInfo>> ForUserAsync(Guid userId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<GuardianProfileInfo>> ForUserAsync(Guid userId, CancellationToken cancellationToken, bool includePending = false)
     {
         using var _ = tenant.CrossTenant("guardian profiles of the caller");
         return await db.Guardians.AsNoTracking()
             .Where(g => g.UserId == userId && !(g.Kind == GuardianKind.Additional && g.State == GuardianState.PendingActivation))
+            .Where(g => includePending || !signIn.SchoolCodes || g.State != GuardianState.PendingActivation) // pending: not proven to be this person yet (ADR-0021)
             .OrderBy(g => g.CreatedAt)
             .Select(g => new GuardianProfileInfo(g.Id, g.TenantId, g.UserId, g.Kind, g.State, g.ValidUntil))
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<bool> HasOtherProfilesAsync(Guid userId, Guid exceptTenantId, CancellationToken cancellationToken)
+    {
+        using var _ = tenant.CrossTenant("school sign-in code: does this account have a profile in another school");
+        return await db.Guardians.AsNoTracking().AnyAsync(g => g.UserId == userId && g.TenantId != exceptTenantId, cancellationToken);
     }
 
     public async Task<IReadOnlyList<GuardianProfileInfo>> ActivatePendingAsync(Guid userId, CancellationToken cancellationToken)
@@ -207,7 +247,7 @@ internal sealed class GuardianStats(GuardiansDbContext db, ITenantContext tenant
     }
 }
 
-internal sealed class GuardianLinks(GuardiansDbContext db, ITenantContext tenant, IUserAccounts accounts, IAuditWriter audit, IClock clock) : IGuardianLinks
+internal sealed class GuardianLinks(GuardiansDbContext db, ITenantContext tenant, IUserAccounts accounts, GuardianSignInSettings signIn, IAuditWriter audit, IClock clock) : IGuardianLinks
 {
     public async Task<IReadOnlyDictionary<Guid, StudentGuardians>> ForStudentsAsync(Guid tenantId, IReadOnlyCollection<Guid> studentIds, CancellationToken cancellationToken)
     {
@@ -304,7 +344,8 @@ internal sealed class GuardianLinks(GuardiansDbContext db, ITenantContext tenant
             activeElsewhere = await db.Guardians.AnyAsync(x => x.UserId == userId && x.ActivatedAt != null, ct);
         }
 
-        if (activeElsewhere)
+        // With school codes only this school's own code activates the profile (ADR-0021).
+        if (activeElsewhere && !signIn.SchoolCodes)
         {
             g.Activate(clock.UtcNow);
         }

@@ -40,8 +40,9 @@ internal static class InvitationEndpoints
         });
 
         inv.MapPost("/{invitationId:guid}/otp", async (Guid invitationId, InvitationOtpRequest b, HttpRequest http, IGuardianInvitations invitations, IKeyedHasher hasher,
-            GuardianOtpService otp, CancellationToken ct) =>
+            GuardianOtpService otp, GuardianSignInSettings signIn, CancellationToken ct) =>
         {
+            signIn.Require(GuardianSignInMethod.Otp);
             var device = IdentityModule.RequiredDeviceId(http);
             new Validator()
                 .Required("code", b.Code)

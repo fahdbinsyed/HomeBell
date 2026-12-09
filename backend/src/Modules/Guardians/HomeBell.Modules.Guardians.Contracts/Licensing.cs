@@ -56,7 +56,9 @@ public interface IGuardianInvitations
             return null;
         }
 
-        var s = code.Trim().Replace("-", string.Empty, StringComparison.Ordinal).ToUpperInvariant()
+        // Arabic and other keyboard digits count as 0–9.
+        var ascii = string.Concat(code.Select(c => char.IsDigit(c) && c > '9' ? (char)('0' + (int)char.GetNumericValue(c)) : c));
+        var s = ascii.Trim().Replace("-", string.Empty, StringComparison.Ordinal).ToUpperInvariant()
             .Replace('O', '0').Replace('I', '1').Replace('L', '1');
         return s.Length == 10 && s.All(c => "0123456789ABCDEFGHJKMNPQRSTVWXYZ".Contains(c)) ? s : null;
     }

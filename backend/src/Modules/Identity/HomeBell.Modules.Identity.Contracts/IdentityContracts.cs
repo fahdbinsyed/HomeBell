@@ -18,6 +18,9 @@ public interface IUserAccounts
     /// <summary>Finds the account for this phone or creates one; returns its id.</summary>
     Task<Guid> EnsureByPhoneAsync(string phoneE164, string fullName, CancellationToken cancellationToken);
 
+    /// <summary>True when nobody has ever used this account: no phone registered, no staff or platform access.</summary>
+    Task<bool> IsUnusedAsync(Guid userId, CancellationToken cancellationToken);
+
     /// <summary>Finds the account for this email or creates one (no password yet); returns its id.</summary>
     Task<Guid> EnsureByEmailAsync(string email, string fullName, CancellationToken cancellationToken);
 }

@@ -9,25 +9,34 @@ import {
   type Student,
   type StudentStatus,
 } from '@homebell/contracts';
-import { labels } from '@homebell/copy';
+import { labels, t } from '@homebell/copy';
 import {
+  Badge,
   Button,
+  Card,
   DataTable,
   Input,
   LoadMore,
   PageHeader,
+  PanelHint,
   Select,
+  SplitLayout,
   StateBadge,
-  useLink,
 } from '@homebell/ui-web';
 import { messageFor, useApi, usePagedList } from '@homebell/web-core';
+import { StudentEditor } from '@/components/student-editor';
+import { useImportTemplate } from '@/lib/import-template';
+import { countLine, useOverviewCounts } from '@/lib/overview';
 import { schoolKey, useSchool } from '@/lib/school';
+import { useSelection } from '@/lib/selection';
 
 export default function StudentsPage() {
   const { tenantId, can, canWrite, has } = useSchool();
   const { client } = useApi();
   const router = useRouter();
-  const Link = useLink();
+  const sel = useSelection((id) => `/t/${tenantId}/students/${id}`);
+  const counts = useOverviewCounts()?.students;
+  const downloadTemplate = useImportTemplate();
   const [q, setQ] = useState('');
   const [classId, setClassId] = useState('');
   const [status, setStatus] = useState<StudentStatus | ''>('active');
@@ -59,143 +68,180 @@ export default function StudentsPage() {
   return (
     <>
       <PageHeader
-        title="Students"
-        description="Students, their class and dismissal eligibility, and the guardians allowed to request pickup."
+        title={t('school.students.title')}
+        description={
+          counts
+            ? countLine([
+                [counts.active, t('school.students.countActive', { count: counts.active })],
+                [counts.onHold, t('school.students.countOnHold', { count: counts.onHold })],
+                [counts.inactive, t('school.students.countInactive', { count: counts.inactive })],
+              ])
+            : t('school.students.description')
+        }
         actions={
           writable && (
             <>
               {has('imports.csv') && can('school.imports.write') && (
-                <Button
-                  variant="secondary"
-                  onClick={() => router.push(`/t/${tenantId}/students/import`)}
-                >
-                  Import CSV
-                </Button>
+                <>
+                  <Button variant="secondary" onClick={() => void downloadTemplate()}>
+                    {t('school.students.downloadTemplate')}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    onClick={() => router.push(`/t/${tenantId}/students/import`)}
+                  >
+                    {t('school.students.importCsv')}
+                  </Button>
+                </>
               )}
               <Button onClick={() => router.push(`/t/${tenantId}/students/new`)}>
-                Add student
+                {t('school.students.add')}
               </Button>
             </>
           )
         }
       />
-      <div className="mb-4 grid gap-3 md:grid-cols-[1fr_180px_160px_160px]">
-        <Input
-          type="search"
-          placeholder="Search name or student number"
-          aria-label="Search students"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-        <Select
-          aria-label="Class"
-          value={classId}
-          onChange={(e) => setClassId(e.target.value)}
-          placeholder="All classes"
-          options={(classes.data?.items ?? []).map((c) => ({ value: c.id, label: c.name }))}
-        />
-        <Select
-          aria-label="Status"
-          value={status}
-          onChange={(e) => setStatus(e.target.value as StudentStatus | '')}
-          placeholder="Any status"
-          options={[
-            { value: 'active', label: 'Active' },
-            { value: 'inactive', label: 'Inactive' },
-          ]}
-        />
-        <Select
-          aria-label="Eligibility"
-          value={eligibility}
-          onChange={(e) => setEligibility(e.target.value as DismissalEligibility | '')}
-          placeholder="Any eligibility"
-          options={dismissalEligibilityValues.map((x) => ({
-            value: x,
-            label: labels.eligibility[x],
-          }))}
-        />
-      </div>
-      <DataTable
-        caption="Students"
-        rows={list.items}
-        loading={list.isPending}
-        error={list.error ? messageFor(list.error) : null}
-        onRetry={() => list.refetch()}
-        rowKey={(s) => s.id}
-        onRowClick={(s) => router.push(`/t/${tenantId}/students/${s.id}`)}
-        empty={{
-          title: 'No students found',
-          description: writable ? 'Add a student or import a CSV.' : undefined,
-        }}
-        columns={[
-          {
-            key: 'n',
-            header: 'Student',
-            cell: (s) => (
-              <div>
-                <Link
-                  href={`/t/${tenantId}/students/${s.id}`}
-                  className="font-medium text-text hover:underline"
-                >
-                  {s.preferredName ?? s.firstName} {s.lastName}
-                </Link>
-                <p className="text-xs text-text-muted">{s.externalRef ?? '—'}</p>
-              </div>
-            ),
-          },
-          {
-            key: 'c',
-            header: 'Class',
-            cell: (s) => `${s.className}${s.sectionName ? ` ${s.sectionName}` : ''}`,
-          },
-          {
-            key: 'g',
-            header: 'Primary guardian',
-            cell: (s) =>
-              s.primaryGuardian ? (
-                <div>
-                  <p>{s.primaryGuardian.fullName}</p>
-                  <p className="text-xs text-text-muted">{s.primaryGuardian.maskedPhone}</p>
-                </div>
-              ) : (
-                <span className="text-danger-fg">None</span>
-              ),
-            hideOnMobile: true,
-          },
-          { key: 'gc', header: 'Guardians', cell: (s) => s.guardianCount, hideOnMobile: true },
-          {
-            key: 'e',
-            header: 'Dismissal',
-            cell: (s) => (
-              <StateBadge
-                group="eligibility"
-                value={s.dismissalEligibility}
-                label={labels.eligibility[s.dismissalEligibility]}
-              />
-            ),
-          },
-          {
-            key: 's',
-            header: 'Status',
-            cell: (s) => (
-              <StateBadge
-                group="student"
-                value={s.status}
-                label={s.status === 'active' ? 'Active' : 'Inactive'}
-              />
-            ),
-          },
-        ]}
-        footer={
-          <LoadMore
-            hasMore={!!list.hasNextPage}
-            loading={list.isFetchingNextPage}
-            onClick={() => list.fetchNextPage()}
-            shown={list.items?.length}
-            total={list.total}
-          />
+      <SplitLayout
+        aside={
+          sel.selected ? (
+            <StudentEditor
+              key={sel.selected}
+              studentId={sel.selected}
+              onClose={sel.clear}
+              onDirty={sel.setDirty}
+            />
+          ) : (
+            <PanelHint>{t('school.students.choose')}</PanelHint>
+          )
         }
-      />
+      >
+        <Card>
+          <div className="mb-3 grid gap-2 md:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
+            <Input
+              type="search"
+              placeholder={t('school.students.search')}
+              aria-label={t('school.students.searchLabel')}
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+            />
+            <Select
+              aria-label={t('school.students.class')}
+              value={classId}
+              onChange={(e) => setClassId(e.target.value)}
+              placeholder={t('school.students.allClasses')}
+              options={(classes.data?.items ?? []).map((c) => ({ value: c.id, label: c.name }))}
+            />
+            <Select
+              aria-label={t('school.students.status')}
+              value={status}
+              onChange={(e) => setStatus(e.target.value as StudentStatus | '')}
+              placeholder={t('school.students.anyStatus')}
+              options={[
+                { value: 'active', label: t('school.students.active') },
+                { value: 'inactive', label: t('school.students.inactive') },
+              ]}
+            />
+            <Select
+              aria-label={t('school.students.eligibility')}
+              value={eligibility}
+              onChange={(e) => setEligibility(e.target.value as DismissalEligibility | '')}
+              placeholder={t('school.students.anyEligibility')}
+              options={dismissalEligibilityValues.map((x) => ({
+                value: x,
+                label: labels.eligibility[x],
+              }))}
+            />
+          </div>
+          <DataTable
+            caption={t('school.students.title')}
+            rows={list.items}
+            loading={list.isPending}
+            error={list.error ? messageFor(list.error) : null}
+            onRetry={() => list.refetch()}
+            rowKey={(s) => s.id}
+            bare
+            selectedKey={sel.selected}
+            onRowClick={(s) => sel.select(s.id)}
+            empty={{
+              title: t('school.students.noneFound'),
+              description: writable ? t('school.students.addOrImport') : undefined,
+            }}
+            columns={[
+              {
+                key: 'id',
+                header: t('school.students.id'),
+                cell: (s) => s.externalRef ?? '—',
+                hideOnMobile: true,
+              },
+              {
+                key: 'n',
+                header: t('school.students.student'),
+                cell: (s) => (
+                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                    <bdi className="font-bold">
+                      {s.preferredName ?? s.firstName} {s.lastName}
+                    </bdi>
+                    {s.restrictionsNote && (
+                      <Badge tone="warning">{t('school.students.restriction')}</Badge>
+                    )}
+                    {s.dismissalEligibility !== 'eligible' && (
+                      <StateBadge
+                        group="eligibility"
+                        value={s.dismissalEligibility}
+                        label={labels.eligibility[s.dismissalEligibility]}
+                      />
+                    )}
+                  </span>
+                ),
+              },
+              {
+                key: 'c',
+                header: t('school.students.class'),
+                cell: (s) => (
+                  <bdi>{`${s.className}${s.sectionName ? ` ${s.sectionName}` : ''}`}</bdi>
+                ),
+              },
+              {
+                key: 'g',
+                header: t('school.students.guardians'),
+                cell: (s) => (
+                  <>
+                    {s.guardianCount}
+                    {!s.primaryGuardian && (
+                      <span className="text-danger-fg"> · {t('school.students.noPrimary')}</span>
+                    )}
+                  </>
+                ),
+                hideOnMobile: true,
+              },
+              {
+                key: 's',
+                header: t('school.students.status'),
+                cell: (s) => (
+                  <StateBadge
+                    group="student"
+                    value={s.status}
+                    label={
+                      s.status === 'active'
+                        ? t('school.students.active')
+                        : t('school.students.inactive')
+                    }
+                  />
+                ),
+              },
+            ]}
+            footer={
+              <LoadMore
+                hasMore={!!list.hasNextPage}
+                loading={list.isFetchingNextPage}
+                onClick={() => list.fetchNextPage()}
+                shown={list.items?.length}
+                total={list.total}
+              />
+            }
+          />
+        </Card>
+      </SplitLayout>
     </>
   );
 }

@@ -1,7 +1,10 @@
 import { useState } from 'react';
+import { getLanguage, LANGUAGES } from '@homebell/copy';
 import { DEMO } from '@homebell/mocks/native';
+import { chooseLanguage } from '@/features/language';
 import { useServices, useSession } from '@/services/session';
 import { Banner, Button, Card, Screen, Text } from '@/ui/components';
+import { Header } from '@/ui/header';
 
 /** Mock-mode developer tools: switch scenarios (resets mock data), list demo phones. */
 export default function DeveloperScreen() {
@@ -15,11 +18,27 @@ export default function DeveloperScreen() {
       </Screen>
     );
   return (
-    <Screen testID="developer-screen">
+    <Screen testID="developer-screen" header={<Header title="Developer (mock)" />}>
       <Banner
         tone="warning"
         message="Mock mode: data is simulated on this phone. Switching scenario resets the data and signs you out."
       />
+      <Card>
+        <Text variant="label">Language (testing only)</Text>
+        <Text variant="small">
+          Arabic and Tamil are drafts. Changing between left-to-right and right-to-left restarts the
+          app (not in Expo Go).
+        </Text>
+        {LANGUAGES.map((l) => (
+          <Button
+            key={l.code}
+            title={`${getLanguage() === l.code ? '● ' : ''}${l.name} (${l.englishName})`}
+            variant="secondary"
+            testID={`language-${l.code}`}
+            onPress={() => void chooseLanguage(l.code)}
+          />
+        ))}
+      </Card>
       {mock.scenarios.map((s) => (
         <Card
           key={s.id}
@@ -45,6 +64,9 @@ export default function DeveloperScreen() {
             {v} — {k}
           </Text>
         ))}
+        <Text variant="small">
+          School code: {DEMO.signInNumber} (for {DEMO.phones.pending})
+        </Text>
         <Text variant="small">
           Invitation: {DEMO.invitationCode} (for {DEMO.phones.invited})
         </Text>

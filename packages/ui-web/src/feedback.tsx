@@ -1,6 +1,7 @@
 'use client';
 import type { ReactNode } from 'react';
 import { toneOf, type Tone } from '@homebell/design-tokens';
+import { t } from '@homebell/copy';
 
 const cx = (...p: Array<string | false | null | undefined>) => p.filter(Boolean).join(' ');
 
@@ -25,7 +26,7 @@ export function Badge({
   return (
     <span
       className={cx(
-        'inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium',
+        'inline-flex w-fit items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold leading-4',
         TONE_CLASS[tone],
         className,
       )}
@@ -78,10 +79,10 @@ export function Skeleton({ className }: { className?: string }) {
   return <div className={cx('animate-pulse rounded-md bg-surface-muted', className)} aria-hidden />;
 }
 
-export function LoadingState({ label = 'Loading…', rows = 4 }: { label?: string; rows?: number }) {
+export function LoadingState({ label, rows = 4 }: { label?: string; rows?: number }) {
   return (
     <div role="status" aria-live="polite" className="flex flex-col gap-3 py-2">
-      <span className="sr-only">{label}</span>
+      <span className="sr-only">{label ?? t('web.common.loading')}</span>
       {Array.from({ length: rows }, (_, i) => (
         <Skeleton key={i} className="h-10 w-full" />
       ))}
@@ -132,7 +133,7 @@ export function ErrorState({
           onClick={onRetry}
           className="mt-1 rounded-md border border-danger-border bg-surface px-3 py-1.5 text-sm font-medium text-danger-fg hover:bg-danger-bg"
         >
-          Try again
+          {t('common.tryAgain')}
         </button>
       )}
     </div>
@@ -154,7 +155,7 @@ export function Banner({
     <div
       role={tone === 'danger' || tone === 'warning' ? 'alert' : 'status'}
       className={cx(
-        'flex flex-col gap-2 rounded-lg border px-4 py-3 sm:flex-row sm:items-center sm:justify-between',
+        'flex flex-col gap-2 rounded-lg px-4 py-3 sm:flex-row sm:items-center sm:justify-between',
         TONE_CLASS[tone],
       )}
     >

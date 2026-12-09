@@ -5,37 +5,33 @@
 export type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger' | 'brand';
 
 export const palette = {
-  blue: {
-    50: '#EEF5FF',
-    100: '#D9E8FF',
-    500: '#2F7BF5',
-    600: '#1F6FEB',
-    700: '#1758C2',
-    900: '#0B2A5C',
-  },
-  slate: {
+  teal: { 50: '#F2F8F7', 100: '#E3F0EE', 600: '#0E5E57', 700: '#0A4540' },
+  /** Accent for the main pickup action. Text on it is always ink, never white. */
+  amber: { 50: '#FFF1D6', 500: '#E59A1E', 600: '#8A5A00', 700: '#6B4600' },
+  grey: {
     0: '#FFFFFF',
-    50: '#F7F8FA',
-    100: '#EEF1F5',
-    200: '#DDE2EA',
-    300: '#C3CAD6',
-    500: '#6B7587',
-    600: '#525C6E',
-    700: '#3A4354',
-    800: '#252C3A',
-    900: '#161B26',
-    950: '#0E121A',
+    50: '#F4F6F5',
+    100: '#EEF1F0',
+    200: '#DDE3E1',
+    300: '#C9D2CF',
+    600: '#5A6663',
+    700: '#3D4845',
+    900: '#17211F',
   },
-  green: { 50: '#ECFBF2', 600: '#16884A', 700: '#0F6B39', 300: '#7FDCA6' },
-  amber: { 50: '#FFF7E6', 600: '#B26A00', 700: '#8A5200', 300: '#FFCB6B' },
-  red: { 50: '#FFF0F0', 600: '#D12C2C', 700: '#A81E1E', 300: '#FF9C9C' },
-  violet: { 50: '#F4F0FF', 600: '#6B46C1' },
+  green: { 50: '#E3F3EA', 700: '#1F6B44' },
+  blue: { 50: '#E5EEFA', 700: '#174C87' },
+  red: { 50: '#FDE7E5', 600: '#B3261E', 700: '#9B1F18', 800: '#7A1A14' },
+  brown: { 50: '#FDECDD', 700: '#8A4A12' },
 } as const;
 
 export interface ColorScheme {
   bg: string;
   surface: string;
   surfaceMuted: string;
+  /** Hairline between rows inside a card. */
+  line: string;
+  rowHover: string;
+  rowSelected: string;
   border: string;
   borderStrong: string;
   text: string;
@@ -44,53 +40,80 @@ export interface ColorScheme {
   primary: string;
   primaryHover: string;
   primaryText: string;
+  primarySoft: string;
+  accent: string;
+  accentText: string;
   focus: string;
+  /** Large numbers. */
+  warningStrong: string;
+  dangerStrong: string;
+  /** Text in a full alert card (longer than a pill). */
+  dangerDeep: string;
   tones: Record<Tone, { fg: string; bg: string; border: string }>;
 }
 
 export const light: ColorScheme = {
-  bg: palette.slate[50],
-  surface: palette.slate[0],
-  surfaceMuted: palette.slate[100],
-  border: palette.slate[200],
-  borderStrong: palette.slate[300],
-  text: palette.slate[900],
-  textMuted: palette.slate[600],
-  textInverse: palette.slate[0],
-  primary: palette.blue[600],
-  primaryHover: palette.blue[700],
-  primaryText: palette.slate[0],
-  focus: palette.blue[500],
+  bg: palette.grey[50],
+  surface: palette.grey[0],
+  surfaceMuted: palette.grey[50],
+  line: palette.grey[100],
+  rowHover: '#F7FAF9',
+  rowSelected: palette.teal[50],
+  border: palette.grey[200],
+  borderStrong: palette.grey[300],
+  text: palette.grey[900],
+  textMuted: palette.grey[600],
+  textInverse: palette.grey[0],
+  primary: palette.teal[600],
+  primaryHover: palette.teal[700],
+  primaryText: palette.grey[0],
+  primarySoft: palette.teal[100],
+  accent: palette.amber[500],
+  accentText: palette.grey[900],
+  focus: palette.teal[600],
+  warningStrong: palette.amber[600],
+  dangerStrong: palette.red[600],
+  dangerDeep: palette.red[800],
   tones: {
-    neutral: { fg: palette.slate[700], bg: palette.slate[100], border: palette.slate[200] },
-    info: { fg: palette.blue[700], bg: palette.blue[50], border: palette.blue[100] },
-    success: { fg: palette.green[700], bg: palette.green[50], border: '#BFEBD2' },
-    warning: { fg: palette.amber[700], bg: palette.amber[50], border: '#FBE0A8' },
-    danger: { fg: palette.red[700], bg: palette.red[50], border: '#F7C4C4' },
-    brand: { fg: palette.violet[600], bg: palette.violet[50], border: '#DCD0FA' },
+    neutral: { fg: palette.grey[700], bg: palette.grey[100], border: palette.grey[100] },
+    info: { fg: palette.blue[700], bg: palette.blue[50], border: palette.blue[50] },
+    success: { fg: palette.green[700], bg: palette.green[50], border: palette.green[50] },
+    warning: { fg: palette.amber[700], bg: palette.amber[50], border: palette.amber[50] },
+    danger: { fg: palette.red[700], bg: palette.red[50], border: palette.red[50] },
+    brand: { fg: palette.teal[700], bg: palette.teal[100], border: palette.teal[100] },
   },
 };
 
+/** Dark surfaces: the TV display only. */
 export const dark: ColorScheme = {
-  bg: palette.slate[950],
-  surface: palette.slate[900],
-  surfaceMuted: palette.slate[800],
-  border: palette.slate[800],
-  borderStrong: palette.slate[700],
-  text: '#EEF1F5',
-  textMuted: '#A9B2C1',
-  textInverse: palette.slate[950],
-  primary: palette.blue[500],
-  primaryHover: '#5B97F7',
-  primaryText: palette.slate[0],
-  focus: '#7FB0FF',
+  bg: '#0A2E2B',
+  surface: '#123F3B',
+  surfaceMuted: '#1B4A46',
+  line: '#1B4A46',
+  rowHover: '#1B4A46',
+  rowSelected: '#1B4A46',
+  border: '#2A5A55',
+  borderStrong: '#3B6B66',
+  text: '#FFFFFF',
+  textMuted: '#A9C9C4',
+  textInverse: '#0A2E2B',
+  primary: palette.amber[500],
+  primaryHover: '#F0AE42',
+  primaryText: palette.grey[900],
+  primarySoft: '#1B4A46',
+  accent: palette.amber[500],
+  accentText: palette.grey[900],
+  focus: '#F0AE42',
+  warningStrong: '#FFD68A',
+  dangerStrong: '#FFC4BF',
+  dangerDeep: '#FFC4BF',
   tones: {
-    neutral: { fg: '#C9D0DC', bg: '#1F2532', border: '#2C3443' },
-    info: { fg: '#9CC3FF', bg: '#102544', border: '#1B3A66' },
-    success: { fg: palette.green[300], bg: '#0E2A1B', border: '#164A2E' },
-    warning: { fg: palette.amber[300], bg: '#2E2209', border: '#4D3810' },
-    danger: { fg: palette.red[300], bg: '#331414', border: '#5A2121' },
-    brand: { fg: '#C4B1FF', bg: '#221A3D', border: '#3A2D66' },
+    neutral: { fg: '#DDE7E5', bg: '#1B4A46', border: '#2A5A55' },
+    info: { fg: '#B9D5F7', bg: '#173A5E', border: '#24507D' },
+    success: { fg: '#9FE0BC', bg: '#14482F', border: '#1F6B44' },
+    warning: { fg: '#FFD68A', bg: '#4A3508', border: '#6B4600' },
+    danger: { fg: '#FFC4BF', bg: '#5A1E1A', border: '#7A2A24' },
+    brand: { fg: '#BFE5DF', bg: '#1B4A46', border: '#2A5A55' },
   },
 };
 
@@ -107,14 +130,14 @@ export const space = {
   12: 48,
   16: 64,
 } as const;
-export const radius = { sm: 6, md: 10, lg: 14, xl: 20, full: 999 } as const;
+export const radius = { sm: 8, md: 10, lg: 16, xl: 18, '2xl': 20, full: 999 } as const;
 export const font = {
   family: {
-    sans: 'Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    sans: '"Plus Jakarta Sans Variable", "Noto Sans Arabic Variable", "Noto Sans Tamil Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
     mono: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
   },
   size: { xs: 12, sm: 14, md: 16, lg: 18, xl: 22, '2xl': 28, '3xl': 36, display: 64 },
-  weight: { regular: '400', medium: '500', semibold: '600', bold: '700' },
+  weight: { regular: '400', medium: '500', semibold: '600', bold: '700', extrabold: '800' },
 } as const;
 /** Minimum touch target (dp / px) — WCAG 2.5.8 + platform guidance. */
 export const touchTarget = 48;

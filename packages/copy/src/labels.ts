@@ -1,18 +1,13 @@
 import type {
   AuditAction,
   DismissalEligibility,
-  GuardianState,
-  InvitationState,
-  LicenseSeatSource,
-  LicenseSeatState,
-  LicenseValidityMode,
   LifecycleReasonCode,
   NoteCategory,
   OperationalMode,
-  PickupRequestState,
+  SignInCodeKind,
+  SignInCodeState,
   PickupResolution,
   PlatformRole,
-  Relationship,
   RefundStatus,
   SchoolRole,
   TenantLifecycleAction,
@@ -21,37 +16,91 @@ import type {
   FeatureKey,
   LimitKey,
 } from '@homebell/contracts';
+import { en, t, type TextKey } from './i18n';
 
-/** Human labels for every enum shown in UI. Typed exhaustively against the contract. */
+type Shown = typeof en.labels;
+/** The values of a label group: its keys, with nested keys joined by dots ("school.admin"). */
+type Leaves<T, P extends string = ''> = {
+  [K in keyof T & string]: T[K] extends string ? `${P}${K}` : Leaves<T[K], `${P}${K}.`>;
+}[keyof T & string];
+const leaves = (node: object, p = ''): string[] =>
+  Object.entries(node).flatMap(([k, v]) =>
+    typeof v === 'string' ? [p + k] : leaves(v as object, `${p}${k}.`),
+  );
+/** A label group in the chosen language, read each time it is used (so a language change shows at once). */
+const shown = <G extends keyof Shown>(g: G): Record<Leaves<Shown[G]>, string> =>
+  Object.fromEntries(
+    leaves(en.labels[g]).map((v) => [v, t(`labels.${g}.${v}` as TextKey)]),
+  ) as Record<Leaves<Shown[G]>, string>;
+/** Fails the typecheck unless a nested group has exactly the contract's values. */
+type Exact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+const nested: [
+  Exact<Leaves<Shown['schoolRole']>, SchoolRole>,
+  Exact<Leaves<Shown['feature']>, FeatureKey>,
+  Exact<Leaves<Shown['limit']>, LimitKey>,
+  Exact<Leaves<Shown['auditAction']>, AuditAction>,
+] = [true, true, true, true];
+void nested;
+
+/**
+ * Human labels for every enum shown in UI, typed exhaustively against the contract. Groups the parent app shows are
+ * read from the language catalogs, except the groups only the owner panel shows (it stays English, ADR-0022).
+ */
 export const labels = {
-  pickupState: {
-    requested: 'Requested',
-    sent_out: 'Sent out',
-    acknowledged: 'Picked up',
-    cancelled: 'Cancelled',
-    exception: 'Needs follow-up',
-    resolved: 'Resolved',
-  } satisfies Record<PickupRequestState, string>,
-  guardianState: {
-    pending_activation: 'Not activated',
-    active: 'Active',
-    blocked: 'Blocked',
-    deactivated: 'Deactivated',
-    revoked: 'Removed',
-    expired: 'Expired',
-  } satisfies Record<GuardianState, string>,
-  tenantState: {
-    draft: 'Draft',
-    trial: 'Trial',
-    pilot_free: 'Pilot / free',
-    active_paid: 'Active (paid)',
-    manual_override: 'Manual override',
-    suspended: 'Suspended',
-    deactivated: 'Deactivated',
-    cancelled: 'Cancelled',
-    offboarding: 'Offboarding',
-    expired: 'Expired',
-  } satisfies Record<TenantLifecycleState, string>,
+  get operationalMode(): Record<OperationalMode, string> {
+    return shown('operationalMode');
+  },
+  get schoolRole(): Record<SchoolRole, string> {
+    return shown('schoolRole');
+  },
+  get eligibility(): Record<DismissalEligibility, string> {
+    return shown('eligibility');
+  },
+  get signInCodeKind(): Record<SignInCodeKind, string> {
+    return shown('signInCodeKind');
+  },
+  get signInCodeState(): Record<SignInCodeState, string> {
+    return shown('signInCodeState');
+  },
+  get resolution(): Record<PickupResolution, string> {
+    return shown('resolution');
+  },
+  get cooldownReason(): Record<CooldownOverrideReason, string> {
+    return shown('cooldownReason');
+  },
+  get feature(): Record<FeatureKey, string> {
+    return shown('feature');
+  },
+  get limit(): Record<LimitKey, string> {
+    return shown('limit');
+  },
+  get tenantState(): Record<TenantLifecycleState, string> {
+    return shown('tenantState');
+  },
+  get pickupState() {
+    return shown('pickupState');
+  },
+  get guardianState() {
+    return shown('guardianState');
+  },
+  get relationship() {
+    return shown('relationship');
+  },
+  get invitationState() {
+    return shown('invitationState');
+  },
+  get seatState() {
+    return shown('seatState');
+  },
+  get seatSource() {
+    return shown('seatSource');
+  },
+  get validityMode() {
+    return shown('validityMode');
+  },
+  get pickupActorType() {
+    return shown('pickupActorType');
+  },
   lifecycleAction: {
     activate: 'Activate',
     start_trial: 'Start trial',
@@ -85,75 +134,12 @@ export const labels = {
     refund_handled_manually: 'Refund handled manually',
     no_refund_due: 'No refund due',
   } satisfies Record<RefundStatus, string>,
-  operationalMode: {
-    setup: 'Setup',
-    full: 'Operational',
-    read_only: 'Read-only',
-    blocked: 'Blocked',
-    export_only: 'Export only',
-  } satisfies Record<OperationalMode, string>,
-  schoolRole: {
-    'school.admin': 'School admin',
-    'school.dispatcher': 'Dispatcher',
-    'school.front_desk': 'Front desk / coordinator',
-    'school.reporting': 'Reporting (read-only)',
-  } satisfies Record<SchoolRole, string>,
   platformRole: {
     'platform.super_admin': 'Super admin',
     'platform.ops_admin': 'Operations admin',
     'platform.billing_ops': 'Billing operations',
     'platform.support_analyst': 'Support analyst',
   } satisfies Record<PlatformRole, string>,
-  relationship: {
-    mother: 'Mother',
-    father: 'Father',
-    parent: 'Parent',
-    step_parent: 'Step-parent',
-    legal_guardian: 'Legal guardian',
-    grandparent: 'Grandparent',
-    sibling: 'Sibling',
-    aunt_uncle: 'Aunt / uncle',
-    spouse: 'Spouse / partner',
-    driver: 'Driver',
-    nanny: 'Nanny',
-    family_friend: 'Family friend',
-    other: 'Other',
-  } satisfies Record<Relationship, string>,
-  eligibility: {
-    eligible: 'Eligible',
-    hold: 'On hold',
-    not_eligible: 'Not eligible',
-  } satisfies Record<DismissalEligibility, string>,
-  invitationState: {
-    pending: 'Invitation pending',
-    redeemed: 'Accepted',
-    expired: 'Invitation expired',
-    revoked: 'Invitation cancelled',
-  } satisfies Record<InvitationState, string>,
-  seatState: {
-    available: 'Available',
-    assigned: 'In use',
-    expired: 'Expired',
-    voided: 'Voided',
-  } satisfies Record<LicenseSeatState, string>,
-  seatSource: {
-    purchase: 'Purchased',
-    school_grant: 'Granted by school',
-    platform_grant: 'Granted by HomeBell',
-  } satisfies Record<LicenseSeatSource, string>,
-  validityMode: {
-    permanent: 'Whole school term',
-    temporary: 'Temporary (days)',
-    valid_until_date: 'Until a date',
-    one_time: 'One-time pickup',
-  } satisfies Record<LicenseValidityMode, string>,
-  resolution: {
-    guardian_confirmed_offline: 'Guardian confirmed by phone/in person',
-    staff_confirmed_handoff: 'Staff confirmed handoff',
-    student_not_collected: 'Student not collected',
-    request_in_error: 'Request made in error',
-    other: 'Other',
-  } satisfies Record<PickupResolution, string>,
   noteCategory: {
     general: 'General',
     billing: 'Billing',
@@ -162,51 +148,7 @@ export const labels = {
     lifecycle: 'Lifecycle',
     security: 'Security',
   } satisfies Record<NoteCategory, string>,
-  cooldownReason: {
-    lost_device: 'Lost phone',
-    stolen_device: 'Stolen phone',
-    device_replaced: 'Phone replaced',
-    other: 'Other',
-  } satisfies Record<CooldownOverrideReason, string>,
-  feature: {
-    'dismissal.queue': 'Live queue & pickup requests',
-    'dismissal.display': 'Display screens',
-    'dismissal.location_rule': 'Location rule',
-    'dismissal.sent_out_step': '"Sent out" step',
-    'guardians.additional_purchase': 'In-app additional guardian purchase',
-    'guardians.school_granted_seats': 'School-granted guardian seats',
-    'imports.csv': 'CSV import',
-    'reports.standard': 'Reports',
-    'reports.export': 'Report export',
-    'branding.custom': 'Custom branding',
-    'audio.announcements': 'Audio announcements (future)',
-    'qr.verification': 'QR verification (future)',
-    'campus.multi': 'Multi-campus (future)',
-    'sso.enterprise': 'Enterprise SSO (future)',
-  } satisfies Record<FeatureKey, string>,
-  limit: {
-    'students.max': 'Students',
-    'staff.max': 'Staff accounts',
-    'displays.max': 'Display screens',
-    'additional_guardians.max_per_student': 'Additional guardians per child',
-    'otp.daily_budget': 'Daily SMS codes',
-    'imports.max_rows': 'Rows per import',
-  } satisfies Record<LimitKey, string>,
 };
 
-const AUDIT_OVERRIDES: Partial<Record<AuditAction, string>> = {
-  'auth.login': 'Signed in',
-  'auth.login_failed': 'Sign-in failed',
-  'auth.logout': 'Signed out',
-  'auth.mfa_enrolled': 'Two-step verification set up',
-  'auth.password_reset': 'Password reset',
-  'otp.sent': 'SMS code sent',
-  'otp.verified': 'SMS code verified',
-  'otp.failed': 'Wrong SMS code',
-  'otp.locked': 'Phone locked (too many wrong codes)',
-  'tenant.lifecycle_changed': 'School state changed',
-  'device.cooldown_overridden': 'Transfer cooldown overridden',
-  'pickup.request_rejected': 'Pickup request rejected',
-};
-export const auditLabel = (a: AuditAction): string =>
-  AUDIT_OVERRIDES[a] ?? a.replace(/[._]/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
+/** An audit action in the chosen language. */
+export const auditLabel = (a: AuditAction): string => t(`labels.auditAction.${a}` as TextKey);

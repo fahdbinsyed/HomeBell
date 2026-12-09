@@ -129,7 +129,7 @@ export default function DeviceTransfersPage() {
         open={!!target}
         onClose={() => setTarget(null)}
         title={`Lift transfer cooldown — ${target?.fullName ?? ''}`}
-        description="Single use, valid 24 hours. The guardian still verifies by SMS code on the new phone. The resulting transfer is flagged as suspicious and audited."
+        description="Single use, valid 24 hours. The guardian still signs in on the new phone, with an SMS code or a code from the school. The resulting transfer is flagged as suspicious and audited."
         footer={
           <>
             <Button variant="secondary" onClick={() => setTarget(null)}>

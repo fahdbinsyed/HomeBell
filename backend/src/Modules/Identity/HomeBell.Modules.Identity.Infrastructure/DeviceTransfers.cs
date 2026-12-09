@@ -1,6 +1,7 @@
 using System.Text.Json;
 using HomeBell.BuildingBlocks.Application;
 using HomeBell.BuildingBlocks.Domain.Contract;
+using HomeBell.BuildingBlocks.Domain.Localization;
 using HomeBell.Modules.Guardians.Contracts;
 using HomeBell.Modules.Identity.Contracts;
 using HomeBell.Modules.Identity.Domain;
@@ -19,7 +20,7 @@ using P = HomeBell.BuildingBlocks.Domain.Contract.Permission;
 namespace HomeBell.Modules.Identity.Infrastructure;
 
 /// <summary>Payload of the device-conflict token (protected, 5 minutes, single use through its nonce).</summary>
-internal sealed record DeviceConflictToken(Guid UserId, Guid InstallId, string Platform, string Model, string OsVersion, string AppVersion, string Nonce)
+internal sealed record DeviceConflictToken(Guid UserId, Guid InstallId, string Platform, string Model, string OsVersion, string AppVersion, string Nonce, Guid? OnlyTenantId = null)
 {
     public const string Purpose = "hb.identity.device-conflict";
 }
@@ -60,6 +61,7 @@ public sealed class DeviceTransferService(
     SessionService sessions,
     MeBuilder me,
     IGuardianProfileDirectory guardians,
+    GuardianSignInSettings signInSettings,
     IEntitlements entitlements,
     INotifier notifier,
     ISessionRevocationList revocations,
@@ -85,6 +87,7 @@ public sealed class DeviceTransferService(
                 throw Problem.Of(ErrorCodes.AccountDeactivated);
             }
 
+            await RequireOnlySchoolAsync(token, t);
             var (nextAllowed, open) = await CooldownStateAsync(db, user.Id, now, t);
             if (nextAllowed is { } until && open is null)
             {
@@ -122,11 +125,15 @@ public sealed class DeviceTransferService(
                     TenantId: p.TenantId, ActorIdOverride: user.Id, ActorDisplayOverride: user.FullName));
             }
 
-            await guardians.ActivatePendingAsync(user.Id, t);
+            if (!signInSettings.SchoolCodes)
+            {
+                await guardians.ActivatePendingAsync(user.Id, t); // with school codes each school's own code activates its profile
+            }
+
             user.RecordLogin(now);
             var (session, tokens) = await sessions.IssueAsync(user, SessionKind.Guardian, SessionScope.Full, token.InstallId, t);
-            await notifier.NotifyAsync(user.Id, null, NotificationType.DeviceTransferred, "Account moved to this phone",
-                $"Your HomeBell account is now active on {device.Model}. The previous phone was signed out.", null, t);
+            await notifier.NotifyAsync(user.Id, null, NotificationType.DeviceTransferred,
+                new NotificationText(NotifyText.DeviceMoved, new Dictionary<string, string> { ["device"] = device.Model }), null, t);
             var info = new DeviceTransferInfo(transfer.Id, user.Id, old.FirstOrDefault() is { } f ? Info(f) : null, Info(device), now, transfer.ViaOverride, transfer.Suspicious);
             return new DeviceTransferResultDto(tokens, await me.BuildAsync(user, session, t), DeviceTransferRecordDto.From(info));
         }, ct);
@@ -152,6 +159,7 @@ public sealed class DeviceTransferService(
         return await uow.ExecuteAsync(async t =>
         {
             var user = await db.Users.FirstOrDefaultAsync(u => u.Id == token.UserId, t) ?? throw Problem.Of(ErrorCodes.DeviceConflictTokenInvalid);
+            await RequireOnlySchoolAsync(token, t);
             var primaries = (await guardians.ForUserAsync(user.Id, t)).Where(p => p.Kind == GuardianKind.Primary && p.State == GuardianState.Active).ToList();
             if (primaries.Count == 0)
             {
@@ -173,6 +181,15 @@ public sealed class DeviceTransferService(
             var (_, tokens) = await sessions.IssueAsync(user, SessionKind.Guardian, SessionScope.GuardianLicensePurchase, token.InstallId, t, absoluteOverride: TimeSpan.FromMinutes(30));
             return tokens;
         }, ct);
+    }
+
+    /// <summary>A school code opens an account only while no other school uses it; the token lives 5 minutes, so check again (ADR-0021).</summary>
+    private async Task RequireOnlySchoolAsync(DeviceConflictToken token, CancellationToken ct)
+    {
+        if (token.OnlyTenantId is { } only && await guardians.HasOtherProfilesAsync(token.UserId, only, ct))
+        {
+            throw Problem.Of(ErrorCodes.DeviceConflictTokenInvalid);
+        }
     }
 
     /// <summary>Cooldown end (null when a transfer is allowed now) and the open override, if any.</summary>
@@ -384,7 +401,7 @@ internal static class DeviceTransferEndpoints
             var memberships = new Dictionary<Guid, IReadOnlyList<GuardianProfileInfo>>();
             foreach (var id in ids)
             {
-                memberships[id] = await profiles.ForUserAsync(id, ct);
+                memberships[id] = await profiles.ForUserAsync(id, ct, includePending: true); // support sees every school
             }
 
             var names = await tenants.GetManyAsync(memberships.Values.SelectMany(x => x).Select(p => p.TenantId).Distinct().ToList(), ct);

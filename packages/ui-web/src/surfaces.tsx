@@ -4,6 +4,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useRef,
   useState,
   type ComponentType,
@@ -12,6 +13,7 @@ import {
 import type { Tone } from '@homebell/design-tokens';
 import { Button, Field, Input } from './primitives';
 import { TONE_CLASS } from './feedback';
+import { t } from '@homebell/copy';
 
 const cx = (...p: Array<string | false | null | undefined>) => p.filter(Boolean).join(' ');
 
@@ -31,20 +33,29 @@ export function Card({
   padded?: boolean;
 }) {
   return (
-    <section className={cx('rounded-lg border border-border bg-surface', className)}>
+    <section className={cx('rounded-xl border border-border bg-surface', className)}>
       {(title || actions) && (
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-5 py-4">
+        <header className="flex flex-wrap items-start justify-between gap-3 px-[18px] pt-[18px]">
           <div>
-            {title && <h2 className="text-base font-semibold text-text">{title}</h2>}
+            {title && <h2 className="text-lg font-extrabold text-text">{title}</h2>}
             {description && <p className="mt-0.5 text-sm text-text-muted">{description}</p>}
           </div>
           {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
         </header>
       )}
-      <div className={padded ? 'p-5' : ''}>{children}</div>
+      <div className={padded ? cx('p-[18px]', !!(title || actions) && 'pt-3') : ''}>{children}</div>
     </section>
   );
 }
+
+const STAT_TONE: Record<Tone, string> = {
+  neutral: '',
+  info: 'text-info-fg',
+  success: 'text-success-fg',
+  warning: 'text-warning-strong',
+  danger: 'text-danger-strong',
+  brand: 'text-primary',
+};
 
 export function StatCard({
   label,
@@ -59,11 +70,53 @@ export function StatCard({
 }) {
   return (
     <div
-      className={cx('rounded-lg border p-4', tone ? TONE_CLASS[tone] : 'border-border bg-surface')}
+      className={cx('flex flex-col gap-1 rounded-lg border border-border bg-surface px-4 py-3.5')}
     >
-      <p className={cx('text-sm', tone ? '' : 'text-text-muted')}>{label}</p>
-      <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
-      {hint && <p className={cx('mt-1 text-xs', tone ? '' : 'text-text-muted')}>{hint}</p>}
+      <p className="text-xs font-semibold text-text-muted">{label}</p>
+      <p className={cx('text-[26px] font-extrabold leading-[33px]', tone && STAT_TONE[tone])}>
+        {value}
+      </p>
+      {hint && <p className="text-xs text-text-muted">{hint}</p>}
+    </div>
+  );
+}
+
+/** List on the start side, panel on the end side; stacked on small screens. */
+export function SplitLayout({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
+  return (
+    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="flex min-w-0 flex-col gap-5">{children}</div>
+      {aside && <aside className="flex min-w-0 flex-col gap-5">{aside}</aside>}
+    </div>
+  );
+}
+
+/** Body of a side panel: title with a status pill, then content. */
+export function Panel({
+  title,
+  extra,
+  children,
+}: {
+  title: ReactNode;
+  extra?: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <section className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-[18px]">
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-extrabold leading-6">{title}</h2>
+        {extra}
+      </header>
+      {children}
+    </section>
+  );
+}
+
+/** Placeholder while nothing is selected. */
+export function PanelHint({ children }: { children: ReactNode }) {
+  return (
+    <div className="hidden rounded-xl border border-dashed border-border-strong p-6 text-center text-sm text-text-muted lg:block">
+      {children}
     </div>
   );
 }
@@ -84,7 +137,7 @@ export function KeyValue({
     >
       {items.map((i) => (
         <div key={i.label}>
-          <dt className="text-xs font-medium uppercase tracking-wide text-text-muted">{i.label}</dt>
+          <dt className="text-xs font-semibold text-text-muted">{i.label}</dt>
           <dd className="mt-1 text-sm text-text">{i.value}</dd>
         </div>
       ))}
@@ -119,9 +172,9 @@ export function PageHeader({
 }) {
   const Link = useLink();
   return (
-    <div className="mb-6 flex flex-col gap-3">
+    <div className="mb-[18px] flex flex-col gap-3">
       {breadcrumbs && (
-        <nav aria-label="Breadcrumb" className="text-sm text-text-muted">
+        <nav aria-label={t('web.common.breadcrumb')} className="text-sm text-text-muted">
           <ol className="flex flex-wrap items-center gap-1">
             {breadcrumbs.map((b, i) => (
               <li key={b.label} className="flex items-center gap-1">
@@ -138,13 +191,13 @@ export function PageHeader({
           </ol>
         </nav>
       )}
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-semibold text-text">{title}</h1>
+            <h1 className="text-[26px] font-extrabold leading-[33px] text-text">{title}</h1>
             {badge}
           </div>
-          {description && <p className="mt-1 max-w-3xl text-sm text-text-muted">{description}</p>}
+          {description && <p className="mt-0.5 max-w-3xl text-sm text-text-muted">{description}</p>}
         </div>
         {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </div>
@@ -161,7 +214,10 @@ export function TabLinks({
 }) {
   const Link = useLink();
   return (
-    <nav aria-label="Sections" className="mb-6 flex gap-1 overflow-x-auto border-b border-border">
+    <nav
+      aria-label={t('web.common.sections')}
+      className="mb-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-border"
+    >
       {tabs.map((t) => (
         <Link
           key={t.key}
@@ -200,6 +256,7 @@ export function Dialog({
   size?: 'sm' | 'md' | 'lg';
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId(); // two dialogs can be open at once
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -214,7 +271,7 @@ export function Dialog({
         e.preventDefault();
         onClose();
       }}
-      aria-labelledby="hb-dialog-title"
+      aria-labelledby={titleId}
       className={cx(
         'm-auto w-[calc(100%-2rem)] rounded-xl border border-border bg-surface p-0 text-text shadow-xl backdrop:bg-black/40',
         size === 'sm' ? 'max-w-md' : size === 'md' ? 'max-w-lg' : 'max-w-2xl',
@@ -223,7 +280,7 @@ export function Dialog({
       {open && (
         <div className="flex max-h-[85vh] flex-col">
           <header className="border-b border-border px-5 py-4">
-            <h2 id="hb-dialog-title" className="text-lg font-semibold">
+            <h2 id={titleId} className="text-lg font-extrabold">
               {title}
             </h2>
             {description && <p className="mt-1 text-sm text-text-muted">{description}</p>}
@@ -247,7 +304,7 @@ export function ConfirmDialog({
   onConfirm,
   title,
   description,
-  confirmLabel = 'Confirm',
+  confirmLabel,
   tone = 'primary',
   confirmText,
   loading,
@@ -278,7 +335,7 @@ export function ConfirmDialog({
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
-            Cancel
+            {t('web.common.cancel')}
           </Button>
           <Button
             variant={tone === 'danger' ? 'danger' : 'primary'}
@@ -286,7 +343,7 @@ export function ConfirmDialog({
             disabled={blocked}
             loading={loading}
           >
-            {confirmLabel}
+            {confirmLabel ?? t('web.common.confirm')}
           </Button>
         </>
       }
@@ -294,7 +351,7 @@ export function ConfirmDialog({
       <div className="flex flex-col gap-4">
         {children}
         {confirmText && (
-          <Field label={`Type “${confirmText}” to confirm`}>
+          <Field label={t('web.common.typeToConfirm', { text: confirmText })}>
             {(p) => (
               <Input
                 {...p}

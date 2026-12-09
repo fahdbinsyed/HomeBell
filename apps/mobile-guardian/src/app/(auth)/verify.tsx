@@ -1,15 +1,19 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { unwrap } from '@homebell/api-client';
 import { codeOf, messageFor, metaOf } from '@/services/api';
 import { useServices, useSession } from '@/services/session';
 import { flow } from '@/features/flow-store';
-import { Banner, Button, OtpField, Screen, Text } from '@/ui/components';
+import { Banner, Button, Logo, OtpField, Screen, Text } from '@/ui/components';
+import { useTheme } from '@/ui/theme';
+import { t } from '@homebell/copy';
 
 export default function VerifyScreen() {
   const { client, device } = useServices();
   const { signIn } = useSession();
+  const { c } = useTheme();
   const [code, setCode] = useState('');
   const [challenge, setChallenge] = useState(flow.challenge);
   const [now, setNow] = useState(Date.now());
@@ -32,6 +36,7 @@ export default function VerifyScreen() {
       ),
     onSuccess: async (r) => {
       if (r.outcome === 'authenticated') {
+        flow.phone = '';
         await signIn(r.tokens, r.me);
         router.replace('/');
       } else if (r.outcome === 'device_conflict') {
@@ -44,18 +49,18 @@ export default function VerifyScreen() {
   const resend = useMutation({
     mutationFn: () =>
       unwrap(client.POST('/v1/auth/otp/resend', { body: { challengeId: challenge!.challengeId } })),
-    onSuccess: (c) => {
+    onSuccess: (next) => {
       // A fresh code was sent: drop the old "wrong code" error and attempts count.
       verify.reset();
       setCode('');
-      setChallenge(c);
+      setChallenge(next);
     },
   });
   if (!challenge)
     return (
       <Screen>
-        <Banner tone="warning" message="Start again by entering your phone number." />
-        <Button title="Back" onPress={() => router.replace('/phone')} />
+        <Banner tone="warning" message={t('app.verify.startAgain')} />
+        <Button title={t('common.back')} onPress={() => router.replace('/welcome')} />
       </Screen>
     );
   const wait = Math.max(0, Math.ceil((Date.parse(challenge.resendAvailableAt) - now) / 1000));
@@ -66,55 +71,61 @@ export default function VerifyScreen() {
     codeOf(verify.error) ?? '',
   );
   return (
-    <Screen
-      testID="verify-screen"
-      footer={
-        <Button
-          testID="verify-code"
-          title="Verify"
-          loading={verify.isPending}
-          disabled={code.length !== 6 || dead}
-          onPress={() => verify.mutate(code)}
+    <Screen testID="verify-screen" surface contentStyle={{ paddingHorizontal: 24, gap: 18 }}>
+      <View style={{ alignItems: 'center', gap: 10, paddingTop: 36 }}>
+        <Logo />
+        <Text accessibilityRole="header" style={{ fontSize: 26, fontWeight: '800' }}>
+          HomeBell
+        </Text>
+        <Text variant="muted" style={{ fontSize: 15, textAlign: 'center' }}>
+          {t('app.welcome.tagline')}
+        </Text>
+      </View>
+      <View style={{ gap: 8 }}>
+        <Text style={{ fontSize: 13, fontWeight: '700', color: c.tones.success.fg }}>
+          {t('app.verify.sent', { phone: challenge.maskedPhone })}
+        </Text>
+        <OtpField
+          testID="otp-input"
+          value={code}
+          onChange={(v) => {
+            setCode(v);
+            if (v.length === 6 && !verify.isPending) verify.mutate(v);
+          }}
         />
-      }
-    >
-      <Text variant="title">Enter the code</Text>
-      <Text variant="muted">
-        We sent a 6-digit code to {challenge.maskedPhone}. It expires in 5 minutes.
-      </Text>
+      </View>
       {err && (
         <Banner
           tone="danger"
-          message={`${messageFor(err)}${typeof remaining === 'number' ? ` ${remaining} attempt${remaining === 1 ? '' : 's'} left.` : ''}`}
+          message={`${messageFor(err)}${typeof remaining === 'number' ? ` ${t('app.verify.attemptsLeft', { count: remaining })}` : ''}`}
         />
       )}
-      <OtpField
-        testID="otp-input"
-        value={code}
-        onChange={(v) => {
-          setCode(v);
-          if (v.length === 6 && !verify.isPending) verify.mutate(v);
-        }}
-      />
       <Button
-        testID="resend-code"
-        title={wait > 0 ? `Resend code in ${wait}s` : 'Resend code'}
-        variant="ghost"
-        disabled={wait > 0}
-        loading={resend.isPending}
-        onPress={() => resend.mutate()}
+        testID="verify-code"
+        title={t('app.verify.verify')}
+        loading={verify.isPending}
+        disabled={code.length !== 6 || dead}
+        onPress={() => verify.mutate(code)}
       />
-      <Text variant="small">
-        {challenge.remainingSends} more code{challenge.remainingSends === 1 ? '' : 's'} can be sent
-        in the next 15 minutes.
-      </Text>
-      {dead && (
+      <View>
         <Button
-          title="Request a new code"
-          variant="secondary"
-          onPress={() => router.replace('/phone')}
+          testID="resend-code"
+          title={wait > 0 ? t('app.verify.resendIn', { seconds: wait }) : t('app.verify.resend')}
+          variant="ghost"
+          disabled={wait > 0}
+          loading={resend.isPending}
+          onPress={() => resend.mutate()}
         />
-      )}
+        <Button
+          title={dead ? t('app.verify.requestNew') : t('app.verify.changeNumber')}
+          variant="ghost"
+          onPress={() => router.replace('/welcome')}
+        />
+      </View>
+      <View style={{ flex: 1 }} />
+      <Text variant="small" style={{ textAlign: 'center' }}>
+        {t('app.verify.sendsLeft', { count: challenge.remainingSends })}
+      </Text>
     </Screen>
   );
 }

@@ -102,6 +102,42 @@ public sealed class LicensingTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Limited_session_on_a_second_phone_can_choose_a_child_and_invite()
+    {
+        var s = await SetupAsync();
+        using var admin = s.Value.Admin;
+        using var primary = s.Primary;
+        var granted = await admin.PostAsync("/v1/t/{tenantId}/license-seats/grants", new { primaryGuardianId = s.PrimaryGuardianId, count = 1, note = "Driver" },
+            s.Value.P("/license-seats/grants"), PlatformTestData.Idem());
+        var seatId = granted["items"][0].GetProperty("id").GetGuid();
+
+        var (second, verify) = await TestData.GuardianSignInAsync(factory, s.PrimaryPhone);
+        using var b = second;
+        Assert.Equal("device_conflict", verify["outcome"].GetString());
+        var tokens = await second.PostAsync("/v1/auth/device-conflict/limited-session", new { conflictToken = verify["conflict"].GetProperty("conflictToken").GetString() });
+        Assert.Equal(200, tokens.Status);
+        second.BearerToken = tokens["accessToken"].GetString();
+
+        var options = await second.GetAsync("/v1/me/invitation-options");
+        Assert.Equal(200, options.Status);
+        var mine = options["schools"].EnumerateArray().Single();
+        Assert.Equal(s.Value.TenantId, mine.GetProperty("tenantId").GetGuid());
+        Assert.True(mine.GetProperty("canPurchaseSeats").GetBoolean());
+        var child = mine.GetProperty("children").EnumerateArray().Single(); // never another family's child
+        Assert.Equal(s.StudentId, child.GetProperty("studentId").GetGuid());
+
+        // The invitation still names its children explicitly.
+        var body = new { tenantId = s.Value.TenantId, seatId, fullName = "Omar Driver", phone = TestData.NewPhone(), relationship = "driver", studentIds = Array.Empty<Guid>(), validity = new { mode = "permanent" } };
+        Assert.Equal(400, (await second.PostAsync(Invite, body, headers: PlatformTestData.Idem())).Status);
+        var invited = await InviteAsync(s with { Primary = second }, seatId, TestData.NewPhone(), new { mode = "permanent" });
+        Assert.Equal(201, invited.Status);
+        // Blocked owners have no school to invite for.
+        Assert.Equal(200, (await admin.PostAsync("/v1/t/{tenantId}/guardians/{guardianId}/block", new { reason = "test" }, s.Value.P($"/guardians/{s.PrimaryGuardianId}/block"))).Status);
+        var after = await second.GetAsync("/v1/me/invitation-options");
+        Assert.True(after.Status != 200 || after["schools"].GetArrayLength() == 0);
+    }
+
+    [Fact]
     public async Task Revoking_a_delegate_sends_access_changed_to_their_device()
     {
         var s = await SetupAsync();

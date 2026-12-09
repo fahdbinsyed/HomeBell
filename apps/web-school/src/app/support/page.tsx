@@ -5,9 +5,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { decodeSupportHandoff } from '@homebell/mocks';
 import { AuthLayout, Banner, Logo, Spinner } from '@homebell/ui-web';
 import { useApi } from '@homebell/web-core';
+import { t } from '@homebell/copy';
 
-const INVALID =
-  'This support link is invalid or has expired. Start a new session from the platform portal.';
+/** The only error; the text is `school.support.invalid`. */
+const INVALID = 'invalid';
 
 const readCookie = (name: string) =>
   document.cookie
@@ -58,11 +59,11 @@ export default function SupportEntryPage() {
     })();
   }, [mock, qc, router]);
   return (
-    <AuthLayout brand={<Logo product="for Schools" />} title="Opening support session">
+    <AuthLayout brand={<Logo product={t('school.brand')} />} title={t('school.support.title')}>
       {error ? (
-        <Banner tone="danger">{error}</Banner>
+        <Banner tone="danger">{t('school.support.invalid')}</Banner>
       ) : (
-        <Spinner label="Starting read-only session…" />
+        <Spinner label={t('school.support.starting')} />
       )}
     </AuthLayout>
   );

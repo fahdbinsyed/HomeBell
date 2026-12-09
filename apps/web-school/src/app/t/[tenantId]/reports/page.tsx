@@ -9,7 +9,7 @@ import type {
   PickupReportRow,
   UsageReport,
 } from '@homebell/contracts';
-import { formatDate, formatDateTime, formatRelative, formatTime, labels } from '@homebell/copy';
+import { formatDate, formatDateTime, formatRelative, formatTime, labels, t } from '@homebell/copy';
 import {
   Badge,
   Button,
@@ -25,42 +25,41 @@ import { messageFor, useApi, usePagedList } from '@homebell/web-core';
 import { schoolKey, useSchool } from '@/lib/school';
 
 type Report = 'pickups' | 'unresolved' | 'guardian-activity' | 'device-transfers' | 'usage';
-const TABS: Array<[Report, string]> = [
-  ['pickups', 'Pickup history'],
-  ['unresolved', 'Unresolved acknowledgments'],
-  ['guardian-activity', 'Guardian activity'],
-  ['device-transfers', 'Device transfers'],
-  ['usage', 'Daily usage'],
-];
+const TABS: Report[] = ['pickups', 'unresolved', 'guardian-activity', 'device-transfers', 'usage'];
+const tabLabel = (r: Report) => t(`school.reports.tabs.${r}`);
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
 function PickupColumns() {
   return [
-    { key: 'd', header: 'Date', cell: (r: PickupReportRow) => formatDate(r.queueDate) },
+    {
+      key: 'd',
+      header: t('school.reports.date'),
+      cell: (r: PickupReportRow) => formatDate(r.queueDate),
+    },
     {
       key: 's',
-      header: 'Student',
+      header: t('school.reports.student'),
       cell: (r: PickupReportRow) => (
         <div>
-          <p className="font-medium">{r.studentName}</p>
-          <p className="text-xs text-text-muted">{r.className}</p>
+          <bdi className="block font-medium">{r.studentName}</bdi>
+          <bdi className="block text-xs text-text-muted">{r.className}</bdi>
         </div>
       ),
     },
     {
       key: 'g',
-      header: 'Guardian',
+      header: t('school.reports.guardian'),
       cell: (r: PickupReportRow) => (
         <div>
-          <p>{r.guardianName}</p>
-          <p className="text-xs text-text-muted">{r.guardianKind}</p>
+          <bdi className="block">{r.guardianName}</bdi>
+          <p className="text-xs text-text-muted">{t(`school.reports.kind.${r.guardianKind}`)}</p>
         </div>
       ),
       hideOnMobile: true,
     },
     {
       key: 'st',
-      header: 'Outcome',
+      header: t('school.reports.outcome'),
       cell: (r: PickupReportRow) => (
         <div className="flex flex-col gap-1">
           <StateBadge group="pickup" value={r.state} label={labels.pickupState[r.state]} />
@@ -72,12 +71,19 @@ function PickupColumns() {
     },
     {
       key: 't',
-      header: 'Requested → confirmed',
+      header: t('school.reports.requestedConfirmed'),
       cell: (r: PickupReportRow) =>
-        `${formatTime(r.requestedAt)} → ${r.acknowledgedAt ? formatTime(r.acknowledgedAt) : '—'}`,
+        t('school.reports.timeRange', {
+          from: formatTime(r.requestedAt),
+          to: r.acknowledgedAt ? formatTime(r.acknowledgedAt) : '—',
+        }),
       hideOnMobile: true,
     },
-    { key: 'm', header: 'Minutes', cell: (r: PickupReportRow) => r.minutesToAcknowledge ?? '—' },
+    {
+      key: 'm',
+      header: t('school.reports.minutes'),
+      cell: (r: PickupReportRow) => r.minutesToAcknowledge ?? '—',
+    },
   ];
 }
 
@@ -160,18 +166,18 @@ export default function ReportsPage() {
     URL.revokeObjectURL(href);
   };
 
-  const t = totals.data?.totals;
+  const sum = totals.data?.totals;
   const maxRequests = Math.max(1, ...(usage.data?.days.map((d) => d.requests) ?? [1]));
   return (
     <>
       <PageHeader
-        title="Reports"
-        description="Dismissal history and accountability reports. Export to CSV for your records."
+        title={t('school.reports.reports')}
+        description={t('school.reports.dismissalHistoryAndAccountability')}
         actions={
           can('school.reports.export') &&
           has('reports.export') && (
             <Button variant="secondary" onClick={exportCsv}>
-              Export CSV
+              {t('school.reports.exportCsv')}
             </Button>
           )
         }
@@ -179,24 +185,24 @@ export default function ReportsPage() {
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <div
           role="tablist"
-          aria-label="Report"
-          className="flex flex-wrap gap-1 rounded-lg bg-surface-muted p-1"
+          aria-label={t('school.reports.report')}
+          className="flex flex-wrap gap-1.5"
         >
-          {TABS.map(([k, label]) => (
+          {TABS.map((k) => (
             <button
               key={k}
               role="tab"
               aria-selected={report === k}
               type="button"
               onClick={() => setReport(k)}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium ${report === k ? 'bg-surface text-text shadow-sm' : 'text-text-muted hover:text-text'}`}
+              className={`h-[34px] rounded-full border px-3 text-[13px] font-bold ${report === k ? 'border-primary bg-primary text-primary-text' : 'border-border-strong bg-surface text-text hover:bg-row-hover'}`}
             >
-              {label}
+              {tabLabel(k)}
             </button>
           ))}
         </div>
         <label className="text-sm">
-          From{' '}
+          {t('school.reports.from')}{' '}
           <Input
             type="date"
             value={from}
@@ -206,7 +212,7 @@ export default function ReportsPage() {
           />
         </label>
         <label className="text-sm">
-          To{' '}
+          {t('school.reports.to')}{' '}
           <Input
             type="date"
             value={to}
@@ -216,22 +222,25 @@ export default function ReportsPage() {
           />
         </label>
       </div>
-      {report === 'pickups' && t && (
+      {report === 'pickups' && sum && (
         <div className="mb-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          <StatCard label="Requests" value={t.requests} />
-          <StatCard label="Picked up" value={t.acknowledged} tone="success" />
-          <StatCard label="Cancelled" value={t.cancelled} />
+          <StatCard label={t('school.reports.requests')} value={sum.requests} />
+          <StatCard label={t('school.reports.pickedUp')} value={sum.acknowledged} tone="success" />
+          <StatCard label={t('school.reports.cancelled')} value={sum.cancelled} />
           <StatCard
-            label="Needs follow-up"
-            value={t.exceptions}
-            tone={t.exceptions ? 'danger' : undefined}
+            label={t('school.reports.needsFollowUp')}
+            value={sum.exceptions}
+            tone={sum.exceptions ? 'danger' : undefined}
           />
-          <StatCard label="Median minutes to confirm" value={t.medianMinutesToAcknowledge ?? '—'} />
+          <StatCard
+            label={t('school.reports.medianMinutesToConfirm')}
+            value={sum.medianMinutesToAcknowledge ?? '—'}
+          />
         </div>
       )}
       {(report === 'pickups' || report === 'unresolved') && (
         <DataTable
-          caption={report}
+          caption={tabLabel(report)}
           rows={pickups.items}
           loading={pickups.isPending}
           error={pickups.error ? messageFor(pickups.error) : null}
@@ -239,8 +248,8 @@ export default function ReportsPage() {
           empty={{
             title:
               report === 'unresolved'
-                ? 'No unresolved acknowledgments in this period'
-                : 'No pickups in this period',
+                ? t('school.reports.noUnresolvedAcknowledgmentsIn')
+                : t('school.reports.noPickupsInThis'),
           }}
           columns={PickupColumns()}
           footer={
@@ -256,7 +265,7 @@ export default function ReportsPage() {
       )}
       {report === 'guardian-activity' && (
         <DataTable
-          caption="Guardian activity"
+          caption={t('school.reports.guardianActivity')}
           rows={activity.items}
           loading={activity.isPending}
           error={activity.error ? messageFor(activity.error) : null}
@@ -264,7 +273,7 @@ export default function ReportsPage() {
           columns={[
             {
               key: 'n',
-              header: 'Guardian',
+              header: t('school.reports.guardian'),
               cell: (r) => (
                 <div>
                   <p className="font-medium">{r.fullName}</p>
@@ -274,7 +283,7 @@ export default function ReportsPage() {
             },
             {
               key: 's',
-              header: 'Status',
+              header: t('school.reports.status'),
               cell: (r) => (
                 <StateBadge
                   group="guardian"
@@ -283,16 +292,16 @@ export default function ReportsPage() {
                 />
               ),
             },
-            { key: 'r', header: 'Requests', cell: (r) => r.requests },
-            { key: 'a', header: 'Confirmed', cell: (r) => r.acknowledged },
+            { key: 'r', header: t('school.reports.requests'), cell: (r) => r.requests },
+            { key: 'a', header: t('school.reports.confirmed'), cell: (r) => r.acknowledged },
             {
               key: 'u',
-              header: 'Unresolved',
+              header: t('school.reports.unresolved'),
               cell: (r) => (r.unresolved ? <Badge tone="danger">{r.unresolved}</Badge> : 0),
             },
             {
               key: 'l',
-              header: 'Last active',
+              header: t('school.reports.lastActive'),
               cell: (r) => formatRelative(r.lastActiveAt),
               hideOnMobile: true,
             },
@@ -308,27 +317,43 @@ export default function ReportsPage() {
       )}
       {report === 'device-transfers' && (
         <DataTable
-          caption="Device transfers"
+          caption={t('school.reports.deviceTransfers')}
           rows={transfers.items}
           loading={transfers.isPending}
           error={transfers.error ? messageFor(transfers.error) : null}
           rowKey={(r) => r.transfer.id}
-          empty={{ title: 'No device transfers in this period' }}
+          empty={{ title: t('school.reports.noDeviceTransfersIn') }}
           columns={[
-            { key: 'at', header: 'When', cell: (r) => formatDateTime(r.transfer.at) },
-            { key: 'g', header: 'Guardian', cell: (r) => r.guardianName },
+            {
+              key: 'at',
+              header: t('school.reports.when'),
+              cell: (r) => formatDateTime(r.transfer.at),
+            },
+            {
+              key: 'g',
+              header: t('school.reports.guardian'),
+              cell: (r) => <bdi>{r.guardianName}</bdi>,
+            },
             {
               key: 'm',
-              header: 'Move',
-              cell: (r) => `${r.transfer.fromDevice?.model ?? '—'} → ${r.transfer.toDevice.model}`,
+              header: t('school.reports.move'),
+              cell: (r) =>
+                t('school.reports.deviceMove', {
+                  from: r.transfer.fromDevice?.model ?? '—',
+                  to: r.transfer.toDevice.model,
+                }),
             },
             {
               key: 'f',
-              header: 'Flags',
+              header: t('school.reports.flags'),
               cell: (r) => (
                 <span className="flex gap-1">
-                  {r.transfer.suspicious && <Badge tone="danger">Suspicious</Badge>}
-                  {r.transfer.viaOverride && <Badge tone="warning">Override</Badge>}
+                  {r.transfer.suspicious && (
+                    <Badge tone="danger">{t('school.reports.suspicious')}</Badge>
+                  )}
+                  {r.transfer.viaOverride && (
+                    <Badge tone="warning">{t('school.reports.override')}</Badge>
+                  )}
                 </span>
               ),
             },
@@ -338,7 +363,10 @@ export default function ReportsPage() {
       {report === 'usage' && usage.data && (
         <div className="rounded-lg border border-border bg-surface p-5">
           <p className="mb-4 text-sm text-text-muted">
-            Requests per day ({formatDate(usage.data.from)} – {formatDate(usage.data.to)})
+            {t('school.reports.requestsPerDay', {
+              from: formatDate(usage.data.from),
+              to: formatDate(usage.data.to),
+            })}
           </p>
           <ol className="flex flex-col gap-2">
             {usage.data.days.map((d) => (
@@ -356,7 +384,7 @@ export default function ReportsPage() {
                   />
                 </span>
                 <span className="tabular-nums">
-                  {d.requests} ({d.exceptions} f/u)
+                  {t('school.reports.dayCount', { requests: d.requests, exceptions: d.exceptions })}
                 </span>
               </li>
             ))}

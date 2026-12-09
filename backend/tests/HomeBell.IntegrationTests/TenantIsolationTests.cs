@@ -18,7 +18,7 @@ public sealed class TenantIsolationTests(ApiFactory factory)
     public async Task App_role_is_restricted_and_rls_is_forced()
     {
         Assert.Equal(false, await factory.ScalarAsAppAsync("SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user"));
-        foreach (var table in new[] { "guardians.guardian", "schools.tenant_membership", "audit.audit_log" })
+        foreach (var table in new[] { "guardians.guardian", "guardians.guardian_sign_in_code", "schools.tenant_membership", "audit.audit_log" })
         {
             Assert.Equal(true, await factory.ScalarAsAppAsync($"SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid = '{table}'::regclass"));
         }

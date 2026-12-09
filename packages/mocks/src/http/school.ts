@@ -44,6 +44,7 @@ import {
   studentDto,
   transferDto,
 } from '../mappers';
+import { languageError, schoolLanguages } from '../languages';
 import { effectiveGuardianState, OPEN_STATES } from '../rules/eligibility';
 import { hasFeature, limitOf, resolveEntitlements } from '../rules/entitlements';
 import { OPERATIONAL_MODE } from '../rules/lifecycle';
@@ -66,6 +67,7 @@ import {
   requireStaff,
   type MockContext,
 } from './context';
+import { requireMethod } from './sign-in-codes';
 
 const T = '*/v1/t/:tenantId';
 
@@ -102,15 +104,15 @@ export function schoolHandlers(ctx: MockContext) {
         platformRoles: [],
         platformStatus: 'active',
         mfaEnabled: false,
-        locale: 'en',
+        locale: null,
         termsVersion: null,
         lastLoginAt: null,
       };
       db.state.users.push(user);
     }
-    const activeElsewhere = db.state.guardians.some(
-      (g) => g.userId === user.id && g.state === 'active',
-    );
+    const activeElsewhere =
+      !db.state.schoolCodes &&
+      db.state.guardians.some((g) => g.userId === user.id && g.state === 'active');
     const g: GuardianRecord = {
       id: db.id(),
       tenantId,
@@ -295,7 +297,9 @@ export function schoolHandlers(ctx: MockContext) {
       handle(({ request, params }) => {
         requireStaff(ctx, request, tid(params), 'school.settings.read');
         const t = db.tenant(tid(params))!;
-        return json(t.settings, 200, { ETag: `"${t.updatedAt}"` });
+        return json({ ...t.settings, languages: schoolLanguages(t.settings) }, 200, {
+          ETag: `"${t.updatedAt}"`,
+        });
       }),
     ),
     http.put(
@@ -317,7 +321,21 @@ export function schoolHandlers(ctx: MockContext) {
             'locationRule.center',
             'Set the school location to enable the location rule',
           );
-        t.settings = b;
+        for (const [i, code] of (b.languages ?? []).entries()) {
+          const wrong = languageError(code);
+          if (wrong) return invalid(`languages[${i}]`, wrong);
+        }
+        // Clients that do not know `languages` keep the school's saved list (plus the default they sent).
+        const langs = b.languages ?? [...new Set([...schoolLanguages(t.settings), b.locale])];
+        if (langs.length < 1 || langs.length > 10)
+          return invalid('languages', 'Turn on 1–10 languages.');
+        if (new Set(langs).size !== langs.length)
+          return invalid('languages', 'Each language once.');
+        const wrongDefault = languageError(b.locale);
+        if (wrongDefault) return invalid('locale', wrongDefault);
+        if (!langs.includes(b.locale))
+          return invalid('locale', "The default language must be one of the school's languages.");
+        t.settings = { ...b, languages: langs };
         t.updatedAt = db.nowIso();
         db.audit({
           tenantId,
@@ -1189,6 +1207,7 @@ export function schoolHandlers(ctx: MockContext) {
       handle(({ request, params }) => {
         requireStaff(ctx, request, tid(params), 'school.guardians.write', true);
         guardian(tid(params), params.guardianId as string);
+        requireMethod(ctx, 'otp');
         return new Response(null, { status: 202 });
       }),
     ),

@@ -104,6 +104,7 @@ export function displayHandlers(ctx: MockContext) {
             logoUrl: t.settings.branding.logoUrl ?? null,
             primaryColor: t.settings.branding.primaryColor ?? null,
             theme: t.settings.display.theme,
+            language: t.settings.locale,
           },
           generatedAt: db.nowIso(),
         });

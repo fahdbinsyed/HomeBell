@@ -19,7 +19,7 @@ namespace HomeBell.IntegrationTests.Infrastructure;
 /// migrator runs as the owner (superuser); the API connects as the restricted homebell_app role, so RLS
 /// applies exactly as in production.
 /// </summary>
-public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
+public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string AppRolePassword = "test_app_password";
 
@@ -30,6 +30,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         .Build();
 
     private readonly RedisContainer _redis = new RedisBuilder("redis:7-alpine").Build();
+
+    /// <summary>Guardian sign-in method of this deployment (ADR-0021).</summary>
+    protected virtual string SignInMethod => "otp";
+
+    /// <summary>Draft languages (Arabic, Tamil) may be chosen, as in Development (ADR-0022).</summary>
+    protected virtual bool AllowDraftLanguages => true;
 
     public TestClock Clock { get; } = new();
 
@@ -67,6 +73,11 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Otp:AllowedCountryCodes:1", "+971");
         builder.UseSetting("Smtp:OtpDelivery", "smtp");
         builder.UseSetting("RateLimits:AuthPerMinute", "100000");
+        builder.UseSetting("GuardianSignIn:Method", SignInMethod);
+        builder.UseSetting("Languages:AllowDrafts", AllowDraftLanguages ? "true" : "false");
+        builder.UseSetting("RateLimits:SignInCodePer10Minutes", "100000");
+        builder.UseSetting("RateLimits:SignInCodePerIpPer10Minutes", "100000");
+        builder.UseSetting("RateLimits:ClaimStatusPerMinute", "100000");
         builder.UseSetting("Dismissal:TimeoutWorkerEnabled", "false"); // tests run the sweep directly
         builder.UseSetting("FileLogging:Directory", Path.Combine(Path.GetTempPath(), "homebell-test-logs"));
         builder.ConfigureTestServices(services =>
@@ -97,6 +108,17 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await using var cmd = new NpgsqlCommand(sql, conn);
         return await cmd.ExecuteScalarAsync();
     }
+}
+
+/// <summary>
+/// A second deployment, with its own containers, where guardians sign in with school codes. Like production, it
+/// offers reviewed languages only.
+/// </summary>
+public sealed class SchoolCodeApiFactory : ApiFactory
+{
+    protected override string SignInMethod => "school_code";
+
+    protected override bool AllowDraftLanguages => false;
 }
 
 /// <summary>Controllable clock; tests that travel in time must call <see cref="Reset"/> in a finally block.</summary>

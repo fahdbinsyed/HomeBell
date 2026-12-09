@@ -207,6 +207,56 @@ namespace HomeBell.Modules.Identity.Infrastructure.Migrations
                     b.ToTable("cooldown_override", "identity");
                 });
 
+            modelBuilder.Entity("HomeBell.Modules.Identity.Domain.DeviceMoveCode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("code_hash");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<Guid>("InstallId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("install_id");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_id");
+
+                    b.Property<DateTimeOffset?>("UsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("used_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_device_move_code");
+
+                    b.HasIndex("CodeHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_device_move_code_code_hash");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_device_move_code_user_id");
+
+                    b.ToTable("device_move_code", "identity");
+                });
+
             modelBuilder.Entity("HomeBell.Modules.Identity.Domain.DeviceRegistration", b =>
                 {
                     b.Property<Guid>("Id")
@@ -749,7 +799,6 @@ namespace HomeBell.Modules.Identity.Infrastructure.Migrations
                         .HasColumnName("last_login_at");
 
                     b.Property<string>("Locale")
-                        .IsRequired()
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)")
                         .HasColumnName("locale");

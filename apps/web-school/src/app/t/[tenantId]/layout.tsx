@@ -2,23 +2,26 @@
 import { useParams, usePathname, useRouter } from 'next/navigation';
 import { useCallback, type ReactNode } from 'react';
 import type { Me, Permission } from '@homebell/contracts';
-import { labels } from '@homebell/copy';
+import { en, labels, t } from '@homebell/copy';
 import { AppShell, Banner, Button, EmptyState, Logo } from '@homebell/ui-web';
 import { RequireAuth, useLogout } from '@homebell/web-core';
+import { LanguageSwitch } from '@/components/language-switch';
+import { SchoolLanguage, schoolLanguages, useChooseLanguage } from '@/lib/language';
 import { SchoolProvider } from '@/lib/school';
 
-const NAV: Array<{ path: string; label: string; perm: Permission }> = [
-  { path: 'onboarding', label: 'Setup checklist', perm: 'school.settings.write' },
-  { path: 'overview', label: 'Overview', perm: 'school.queue.read' },
-  { path: 'queue', label: 'Live queue', perm: 'school.queue.read' },
-  { path: 'students', label: 'Students', perm: 'school.students.read' },
-  { path: 'guardians', label: 'Guardians', perm: 'school.guardians.read' },
-  { path: 'staff', label: 'Staff & roles', perm: 'school.staff.manage' },
-  { path: 'displays', label: 'Display screens', perm: 'school.displays.manage' },
-  { path: 'reports', label: 'Reports', perm: 'school.reports.read' },
-  { path: 'audit', label: 'Audit log', perm: 'school.audit.read' },
-  { path: 'settings', label: 'Settings', perm: 'school.settings.read' },
-  { path: 'subscription', label: 'Subscription', perm: 'school.subscription.read' },
+/** Menu pages; the label is `school.nav.<path>`. */
+const NAV: Array<{ path: keyof typeof en.school.nav; perm: Permission }> = [
+  { path: 'queue', perm: 'school.queue.read' },
+  { path: 'overview', perm: 'school.queue.read' },
+  { path: 'students', perm: 'school.students.read' },
+  { path: 'guardians', perm: 'school.guardians.read' },
+  { path: 'displays', perm: 'school.displays.manage' },
+  { path: 'reports', perm: 'school.reports.read' },
+  { path: 'staff', perm: 'school.staff.manage' },
+  { path: 'settings', perm: 'school.settings.read' },
+  { path: 'onboarding', perm: 'school.settings.write' },
+  { path: 'audit', perm: 'school.audit.read' },
+  { path: 'subscription', perm: 'school.subscription.read' },
 ];
 
 function Shell({ me, tenantId, children }: { me: Me; tenantId: string; children: ReactNode }) {
@@ -26,13 +29,16 @@ function Shell({ me, tenantId, children }: { me: Me; tenantId: string; children:
   const router = useRouter();
   const logout = useLogout();
   const m = me.memberships.find((x) => x.tenantId === tenantId);
+  const choose = useChooseLanguage(me.session.kind === 'support');
   if (!m) {
     return (
       <div className="mx-auto max-w-lg p-10">
         <EmptyState
-          title="School not found"
-          description="You don't have access to this school, or it doesn't exist."
-          action={<Button onClick={() => router.push('/select')}>Choose a school</Button>}
+          title={t('school.shell.notFound')}
+          description={t('school.shell.notFoundText')}
+          action={
+            <Button onClick={() => router.push('/select')}>{t('school.select.title')}</Button>
+          }
         />
       </div>
     );
@@ -42,15 +48,18 @@ function Shell({ me, tenantId, children }: { me: Me; tenantId: string; children:
   const banners: ReactNode[] = [];
   if (isSupport)
     banners.push(
-      <Banner key="support" tone="brand" title="HomeBell support session — read-only">
-        You are viewing {m.tenantName} as HomeBell support. Changes are disabled and this session is
-        audited.
+      <Banner key="support" tone="brand" title={t('school.shell.supportTitle')}>
+        {t('school.shell.supportText', { school: m.tenantName })}
       </Banner>,
     );
   if (m.operationalMode === 'read_only')
     banners.push(
-      <Banner key="ro" tone="warning" title={`${labels.tenantState[m.tenantState]} — read-only`}>
-        Guardians can't request pickups and changes are paused. Contact HomeBell to restore service.
+      <Banner
+        key="ro"
+        tone="warning"
+        title={t('school.shell.readOnlyTitle', { state: labels.tenantState[m.tenantState] })}
+      >
+        {t('school.shell.readOnlyText')}
       </Banner>,
     );
   if (m.operationalMode === 'blocked')
@@ -58,58 +67,62 @@ function Shell({ me, tenantId, children }: { me: Me; tenantId: string; children:
       <Banner
         key="blocked"
         tone="danger"
-        title={`Service ${labels.tenantState[m.tenantState].toLowerCase()}`}
+        title={t('school.shell.blockedTitle', { state: labels.tenantState[m.tenantState] })}
       >
-        HomeBell service for this school is not active. Contact HomeBell.
+        {t('school.shell.blockedText')}
       </Banner>,
     );
   if (m.operationalMode === 'export_only')
     banners.push(
-      <Banner key="off" tone="neutral" title="Offboarding">
-        Only data export is available.
+      <Banner key="off" tone="neutral" title={t('school.shell.offboarding')}>
+        {t('school.shell.exportOnly')}
       </Banner>,
     );
   if (m.tenantState === 'trial') banners.push(<TrialBanner key="trial" tenantId={tenantId} />);
 
   return (
     <SchoolProvider tenantId={tenantId} me={me} membership={m}>
+      <SchoolLanguage me={me} membership={m} />
       <AppShell
-        brand={
-          <span className="flex flex-col">
-            <Logo product="for Schools" endorsement={false} />
-            <span className="mt-0.5 truncate text-xs text-text-muted">{m.tenantName}</span>
-          </span>
-        }
+        brand={<Logo product="" subtitle={m.tenantName} />}
+        userName={me.fullName}
         nav={NAV.filter((n) => m.permissions.includes(n.perm)).map((n) => ({
           href: `${base}/${n.path}`,
-          label: n.label,
+          label: t(`school.nav.${n.path}`),
           active: pathname.startsWith(`${base}/${n.path}`),
         }))}
         banner={banners.length ? banners : undefined}
         user={
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <p className="truncate text-sm font-medium">{me.fullName}</p>
-              <p className="truncate text-xs text-text-muted">
-                {isSupport ? 'HomeBell support' : labels.schoolRole[m.role]}
-              </p>
-            </div>
-            <div className="flex flex-col items-end gap-1">
-              {me.memberships.length > 1 && (
-                <Button variant="ghost" size="sm" onClick={() => router.push('/select')}>
-                  Switch
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium">{me.fullName}</p>
+                <p className="truncate text-xs text-text-muted">
+                  {isSupport ? t('school.shell.support') : labels.schoolRole[m.role]}
+                </p>
+              </div>
+              <div className="flex flex-col items-end gap-1">
+                {me.memberships.length > 1 && (
+                  <Button variant="ghost" size="sm" onClick={() => router.push('/select')}>
+                    {t('school.shell.switch')}
+                  </Button>
+                )}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() =>
+                    logout.mutate(undefined, { onSettled: () => router.replace('/login') })
+                  }
+                >
+                  {t('school.select.signOut')}
                 </Button>
-              )}
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() =>
-                  logout.mutate(undefined, { onSettled: () => router.replace('/login') })
-                }
-              >
-                Sign out
-              </Button>
+              </div>
             </div>
+            <LanguageSwitch
+              codes={schoolLanguages(m)}
+              onChoose={(code) => choose.mutate(code)}
+              disabled={choose.isPending}
+            />
           </div>
         }
       >
@@ -124,18 +137,18 @@ function TrialBanner({ tenantId }: { tenantId: string }) {
   return (
     <Banner
       tone="info"
-      title="Trial"
+      title={t('school.shell.trial')}
       action={
         <Button
           size="sm"
           variant="secondary"
           onClick={() => router.push(`/t/${tenantId}/subscription`)}
         >
-          View subscription
+          {t('school.shell.viewSubscription')}
         </Button>
       }
     >
-      This school is on a HomeBell trial. Check the subscription page for the end date.
+      {t('school.shell.trialText')}
     </Banner>
   );
 }

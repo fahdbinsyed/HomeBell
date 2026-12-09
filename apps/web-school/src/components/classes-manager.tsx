@@ -5,6 +5,7 @@ import { unwrap } from '@homebell/api-client';
 import { Badge, Button, Card, Input, LoadingState, useToast } from '@homebell/ui-web';
 import { messageFor, useApi } from '@homebell/web-core';
 import { schoolKey, useSchool } from '@/lib/school';
+import { t } from '@homebell/copy';
 
 /** Classes & sections (dismissal grouping). Delete is only allowed when empty. */
 export function ClassesManager() {
@@ -35,7 +36,7 @@ export function ClassesManager() {
       ),
     onSuccess: () => {
       setNewClass('');
-      done('Class added');
+      done(t('school.classes.classAdded'));
     },
     onError: fail,
   });
@@ -48,8 +49,8 @@ export function ClassesManager() {
         .then((r) => {
           if (!r.response.ok) throw r.error;
         }),
-    onSuccess: () => done('Class removed'),
-    onError: () => toast('Move or remove the students first.', 'danger'),
+    onSuccess: () => done(t('school.classes.classRemoved')),
+    onError: () => toast(t('school.classes.moveOrRemoveThe'), 'danger'),
   });
   const addSection = useMutation({
     mutationFn: (classId: string) =>
@@ -61,7 +62,7 @@ export function ClassesManager() {
       ),
     onSuccess: (_d, classId) => {
       setNewSection((x) => ({ ...x, [classId]: '' }));
-      done('Section added');
+      done(t('school.classes.sectionAdded'));
     },
     onError: fail,
   });
@@ -74,14 +75,14 @@ export function ClassesManager() {
         .then((r) => {
           if (!r.response.ok) throw r.error;
         }),
-    onSuccess: () => done('Section removed'),
-    onError: () => toast('Move or remove the students first.', 'danger'),
+    onSuccess: () => done(t('school.classes.sectionRemoved')),
+    onError: () => toast(t('school.classes.moveOrRemoveThe'), 'danger'),
   });
   const writable = canWrite && can('school.students.write');
   return (
     <Card
-      title="Classes & sections"
-      description="Used to group students on the queue and display screens."
+      title={t('school.classes.classesSections')}
+      description={t('school.classes.usedToGroupStudents')}
     >
       {classes.isPending ? (
         <LoadingState rows={3} />
@@ -91,9 +92,9 @@ export function ClassesManager() {
             <div key={c.id} className="rounded-lg border border-border p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-medium">
-                  {c.name}{' '}
+                  <bdi>{c.name}</bdi>{' '}
                   <span className="text-sm font-normal text-text-muted">
-                    · {c.studentCount} students
+                    {t('school.classes.studentCount', { count: c.studentCount })}
                   </span>
                 </p>
                 {writable && (
@@ -102,9 +103,9 @@ export function ClassesManager() {
                     variant="ghost"
                     disabled={c.studentCount > 0}
                     onClick={() => delClass.mutate(c.id)}
-                    aria-label={`Remove ${c.name}`}
+                    aria-label={t('school.classes.removeClass', { name: c.name })}
                   >
-                    Remove
+                    {t('school.classes.remove')}
                   </Button>
                 )}
               </div>
@@ -115,8 +116,8 @@ export function ClassesManager() {
                     {writable && s.studentCount === 0 && (
                       <button
                         type="button"
-                        aria-label={`Remove section ${s.name}`}
-                        className="ml-1"
+                        aria-label={t('school.classes.removeSection', { name: s.name })}
+                        className="ms-1"
                         onClick={() => delSection.mutate(s.id)}
                       >
                         ×
@@ -133,14 +134,14 @@ export function ClassesManager() {
                     }}
                   >
                     <Input
-                      aria-label={`New section in ${c.name}`}
-                      placeholder="New section"
+                      aria-label={t('school.classes.newSectionIn', { class: c.name })}
+                      placeholder={t('school.classes.newSection')}
                       className="h-8 w-32"
                       value={newSection[c.id] ?? ''}
                       onChange={(e) => setNewSection((x) => ({ ...x, [c.id]: e.target.value }))}
                     />
                     <Button type="submit" size="sm" variant="secondary">
-                      Add
+                      {t('school.classes.add')}
                     </Button>
                   </form>
                 )}
@@ -156,13 +157,13 @@ export function ClassesManager() {
               }}
             >
               <Input
-                aria-label="New class name"
-                placeholder="New class, e.g. Grade 6"
+                aria-label={t('school.classes.newClassName')}
+                placeholder={t('school.classes.newClassEG')}
                 value={newClass}
                 onChange={(e) => setNewClass(e.target.value)}
               />
               <Button type="submit" loading={addClass.isPending}>
-                Add class
+                {t('school.classes.addClass')}
               </Button>
             </form>
           )}

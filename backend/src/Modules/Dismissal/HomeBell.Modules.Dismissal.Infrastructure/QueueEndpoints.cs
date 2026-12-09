@@ -1,9 +1,11 @@
 using System.Text.Json;
 using HomeBell.BuildingBlocks.Application;
 using HomeBell.BuildingBlocks.Domain.Contract;
+using HomeBell.BuildingBlocks.Domain.Localization;
 using HomeBell.BuildingBlocks.Infrastructure.Http;
 using HomeBell.BuildingBlocks.Infrastructure.Security;
 using HomeBell.Modules.Dismissal.Domain;
+using HomeBell.Modules.Notifications.Contracts;
 using HomeBell.Modules.Platform.Contracts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
@@ -206,8 +208,8 @@ internal static class QueueEndpoints
         await engine.TransitionAsync(p, PickupRequestState.SentOut, staff, null, ct,
             before: (x, now) => x.MarkSentOut(now, staff.RefType!, staff.Id, staff.Name ?? "Staff"));
         var school = await views.TenantNameAsync(p.TenantId, ct);
-        await engine.NotifyGuardiansAsync(p, NotificationType.PickupStatus, $"{p.FirstName} is on the way",
-            $"{school} sent {p.FirstName} out. Confirm once you have them.", ct);
+        await engine.NotifyGuardiansAsync(p, NotificationType.PickupStatus,
+            new NotificationText(NotifyText.PickupOnTheWay, new Dictionary<string, string> { ["child"] = p.FirstName, ["school"] = school }), ct);
     }
 
     private static async Task RequireSentOutStepAsync(Guid tenantId, PickupViews views, IEntitlements entitlements, CancellationToken ct)

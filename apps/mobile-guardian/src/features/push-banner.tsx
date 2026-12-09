@@ -28,7 +28,7 @@ export function PushBannerHost() {
   return (
     <View
       pointerEvents="box-none"
-      style={{ position: 'absolute', top: insets.top + 8, left: 12, right: 12 }}
+      style={{ position: 'absolute', top: insets.top + 8, start: 12, end: 12 }}
     >
       <Pressable
         accessibilityRole="alert"
@@ -39,6 +39,11 @@ export function PushBannerHost() {
             router.push({
               pathname: '/pickup/[requestId]',
               params: { requestId: push.data.pickupRequestId },
+            });
+          else if (push.type === 'phone_approval_needed' && push.data.guardianId)
+            router.push({
+              pathname: '/family/[guardianId]',
+              params: { guardianId: push.data.guardianId },
             });
         }}
         style={{

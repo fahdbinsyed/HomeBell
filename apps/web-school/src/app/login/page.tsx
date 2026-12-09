@@ -1,8 +1,11 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
+import { availableLanguages, t, toAsciiDigits, type LanguageCode } from '@homebell/copy';
 import { AuthLayout, Banner, Button, Field, Input, Logo } from '@homebell/ui-web';
 import { messageFor, useMfaVerify, useStaffLogin } from '@homebell/web-core';
+import { LanguageSwitch } from '@/components/language-switch';
+import { showLanguage } from '@/lib/language';
 
 export default function SchoolLoginPage() {
   const router = useRouter();
@@ -13,6 +16,7 @@ export default function SchoolLoginPage() {
   const login = useStaffLogin('school');
   const mfa = useMfaVerify();
   const error = login.error ?? mfa.error;
+  const offered = availableLanguages().map((l) => l.code as LanguageCode);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -29,19 +33,16 @@ export default function SchoolLoginPage() {
 
   return (
     <AuthLayout
-      brand={<Logo product="for Schools" />}
-      title={mfaToken ? 'Two-step verification' : 'Sign in'}
-      subtitle={
-        mfaToken
-          ? 'Enter the code from your authenticator app.'
-          : 'School staff sign-in. Guardians use the HomeBell mobile app.'
-      }
-      footer="Safer dismissal, smoother pickup."
+      brand={<Logo product={t('school.brand')} />}
+      title={mfaToken ? t('school.login.mfaTitle') : t('school.login.title')}
+      subtitle={mfaToken ? t('school.login.mfaSubtitle') : t('school.login.subtitle')}
+      footer={t('school.login.footer')}
     >
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+        <LanguageSwitch codes={offered} onChoose={showLanguage} />
         {error && <Banner tone="danger">{messageFor(error)}</Banner>}
         {mfaToken ? (
-          <Field label="Authentication code">
+          <Field label={t('school.login.authCode')}>
             {(p) => (
               <Input
                 {...p}
@@ -49,13 +50,13 @@ export default function SchoolLoginPage() {
                 autoComplete="one-time-code"
                 autoFocus
                 value={code}
-                onChange={(e) => setCode(e.target.value)}
+                onChange={(e) => setCode(toAsciiDigits(e.target.value))}
               />
             )}
           </Field>
         ) : (
           <>
-            <Field label="Email" required>
+            <Field label={t('school.login.email')} required>
               {(p) => (
                 <Input
                   {...p}
@@ -66,7 +67,7 @@ export default function SchoolLoginPage() {
                 />
               )}
             </Field>
-            <Field label="Password" required>
+            <Field label={t('school.login.password')} required>
               {(p) => (
                 <Input
                   {...p}
@@ -85,11 +86,11 @@ export default function SchoolLoginPage() {
           loading={login.isPending || mfa.isPending}
           disabled={mfaToken ? code.trim().length < 6 : !email || !password}
         >
-          {mfaToken ? 'Verify' : 'Sign in'}
+          {mfaToken ? t('school.login.verify') : t('school.login.title')}
         </Button>
         {!mfaToken && (
           <a href="/forgot-password" className="text-center text-sm text-text-muted underline">
-            Forgot password?
+            {t('school.login.forgot')}
           </a>
         )}
       </form>

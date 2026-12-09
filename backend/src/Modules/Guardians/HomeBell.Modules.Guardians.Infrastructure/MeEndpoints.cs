@@ -30,7 +30,7 @@ internal static class MeEndpoints
     public static void Map(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/v1/me/children", async (ICurrentActor actor, GuardiansDbContext db, ITenantContext tenant, IStudentDirectory students, ITenantDirectory tenants,
-            IEntitlements entitlements, ISchoolSettingsReader settings, IGuardianActivePickups pickups, IClock clock, CancellationToken ct) =>
+            IEntitlements entitlements, ISchoolSettingsReader settings, IGuardianActivePickups pickups, GuardianSignInSettings signIn, IClock clock, CancellationToken ct) =>
         {
             var userId = actor.Id!.Value;
             List<Guardian> profiles;
@@ -39,6 +39,7 @@ internal static class MeEndpoints
             {
                 profiles = await db.Guardians.AsNoTracking()
                     .Where(g => g.UserId == userId && !(g.Kind == GuardianKind.Additional && g.State == GuardianState.PendingActivation))
+                    .Where(g => !signIn.SchoolCodes || g.State != GuardianState.PendingActivation)
                     .ToListAsync(ct);
                 var ids = profiles.Select(p => p.Id).ToList();
                 links = await db.Links.AsNoTracking().Where(l => ids.Contains(l.GuardianId) && l.RemovedAt == null).ToListAsync(ct);

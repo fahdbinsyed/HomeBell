@@ -1,6 +1,7 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
+import { toAsciiDigits } from '@homebell/copy';
 import { AuthLayout, Banner, Button, Field, Input, Logo } from '@homebell/ui-web';
 import { messageFor, useMfaEnroll, useMfaVerify, useStaffLogin } from '@homebell/web-core';
 
@@ -131,7 +132,7 @@ export default function LoginPage() {
                 autoComplete="one-time-code"
                 autoFocus
                 value={code}
-                onChange={(e) => setCode(e.target.value)}
+                onChange={(e) => setCode(toAsciiDigits(e.target.value))}
               />
             )}
           </Field>
@@ -165,7 +166,7 @@ export default function LoginPage() {
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 value={code}
-                onChange={(e) => setCode(e.target.value)}
+                onChange={(e) => setCode(toAsciiDigits(e.target.value))}
               />
             )}
           </Field>

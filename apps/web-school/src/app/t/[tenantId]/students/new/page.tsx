@@ -4,11 +4,12 @@ import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { unwrap } from '@homebell/api-client';
 import { relationshipValues, type Relationship } from '@homebell/contracts';
-import { labels } from '@homebell/copy';
+import { labels, t, toAsciiDigits } from '@homebell/copy';
 import { Banner, Button, Card, Field, Input, PageHeader, Select, useToast } from '@homebell/ui-web';
 import { fieldErrors, messageFor, useApi } from '@homebell/web-core';
 import { emptyStudent, StudentFormFields } from '@/components/student-form';
 import { schoolKey, useSchool } from '@/lib/school';
+import { useSignInMethod } from '@/lib/sign-in-codes';
 
 export default function NewStudentPage() {
   const { tenantId } = useSchool();
@@ -17,6 +18,7 @@ export default function NewStudentPage() {
   const qc = useQueryClient();
   const toast = useToast();
   const [s, setS] = useState(emptyStudent);
+  const method = useSignInMethod();
   const [g, setG] = useState({ fullName: '', phone: '', relationship: 'mother' as Relationship });
   const create = useMutation({
     mutationFn: () =>
@@ -44,7 +46,7 @@ export default function NewStudentPage() {
     onSuccess: (st) => {
       void qc.invalidateQueries({ queryKey: schoolKey(tenantId, 'students') });
       toast(
-        `${st.firstName} added. ${st.primaryGuardian?.state === 'pending_activation' ? 'The guardian can activate the app with their phone number.' : ''}`,
+        `${st.firstName} added. ${st.primaryGuardian?.state === 'pending_activation' ? (method === 'school_code' ? t('school.studentNew.openTheGuardianTo') : t('school.studentNew.theGuardianCanActivate')) : ''}`,
       );
       router.push(`/t/${tenantId}/students/${st.id}`);
     },
@@ -63,20 +65,27 @@ export default function NewStudentPage() {
   return (
     <>
       <PageHeader
-        title="Add student"
-        breadcrumbs={[{ label: 'Students', href: `/t/${tenantId}/students` }, { label: 'Add' }]}
+        title={t('school.studentNew.addStudent')}
+        breadcrumbs={[
+          { label: t('school.studentNew.students'), href: `/t/${tenantId}/students` },
+          { label: t('school.studentNew.add') },
+        ]}
       />
       <form onSubmit={submit} className="flex max-w-3xl flex-col gap-6" noValidate>
         {create.error && <Banner tone="danger">{messageFor(create.error)}</Banner>}
-        <Card title="Student">
+        <Card title={t('school.studentNew.student')}>
           <StudentFormFields tenantId={tenantId} value={s} onChange={setS} errors={errs} />
         </Card>
         <Card
-          title="Primary guardian"
-          description="Each student includes one primary guardian account. They activate the HomeBell app by verifying this phone number. If the number is already a guardian at this school, the student is linked to them."
+          title={t('school.studentNew.primaryGuardian')}
+          description={t(
+            method === 'school_code'
+              ? 'school.studentNew.guardianCode'
+              : 'school.studentNew.guardianPhone',
+          )}
         >
           <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="Full name" required>
+            <Field label={t('school.studentNew.fullName')} required>
               {(p) => (
                 <Input
                   {...p}
@@ -86,9 +95,9 @@ export default function NewStudentPage() {
               )}
             </Field>
             <Field
-              label="Mobile number"
+              label={t('school.studentNew.mobileNumber')}
               required
-              hint="International format, e.g. +1 555 123 4567"
+              hint={t('school.studentNew.internationalFormatEG')}
               error={errs['primaryGuardian.phone']}
             >
               {(p) => (
@@ -97,11 +106,11 @@ export default function NewStudentPage() {
                   type="tel"
                   autoComplete="off"
                   value={g.phone}
-                  onChange={(e) => setG({ ...g, phone: e.target.value })}
+                  onChange={(e) => setG({ ...g, phone: toAsciiDigits(e.target.value) })}
                 />
               )}
             </Field>
-            <Field label="Relationship">
+            <Field label={t('school.studentNew.relationship')}>
               {(p) => (
                 <Select
                   {...p}
@@ -118,10 +127,10 @@ export default function NewStudentPage() {
         </Card>
         <div className="flex gap-2">
           <Button type="submit" loading={create.isPending} disabled={!valid}>
-            Add student
+            {t('school.studentNew.addStudent')}
           </Button>
           <Button variant="secondary" onClick={() => router.back()}>
-            Cancel
+            {t('school.studentNew.cancel')}
           </Button>
         </div>
       </form>

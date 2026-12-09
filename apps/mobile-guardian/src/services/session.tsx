@@ -21,7 +21,8 @@ import type {
 } from '@homebell/client-services';
 import { SignalRGuardianFeed } from '@homebell/client-services/signalr';
 import { createMockEnvironment, type MockEnvironment } from '@homebell/mocks/native';
-import { labels } from '@homebell/copy';
+import { labels, showDraftLanguages, t } from '@homebell/copy';
+import { statusText } from '@/features/status';
 import { billing } from '@/platform/billing';
 import { currentDeviceId, deviceIdentity } from '@/platform/device';
 import { pushService } from '@/platform/push';
@@ -61,6 +62,8 @@ export const useServices = () => useSession().services;
 const extra = (Constants.expoConfig?.extra ?? {}) as { apiMode?: string; apiBaseUrl?: string };
 const MODE =
   (process.env.EXPO_PUBLIC_HB_API_MODE ?? extra.apiMode ?? 'mock') === 'real' ? 'real' : 'mock';
+// Unreviewed (draft) languages only in mock and development builds; real users never see them (ADR-0022).
+showDraftLanguages(MODE === 'mock' || __DEV__);
 /** API origin; EXPO_PUBLIC_HB_API_BASE_URL overrides app.json (e.g. http://10.0.2.2:5080 on the Android emulator). */
 const API_BASE_URL =
   process.env.EXPO_PUBLIC_HB_API_BASE_URL ?? extra.apiBaseUrl ?? 'https://api.homebell.app';
@@ -222,8 +225,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         const r = e.data.request;
         pushService.emit({
           type: 'pickup_status',
-          title: `${r.studentFirstName}: ${labels.pickupState[r.state]}`,
-          body: r.statusMessage ?? '',
+          title: t('app.push.statusTitle', {
+            name: r.studentFirstName,
+            state: labels.pickupState[r.state],
+          }),
+          body: statusText(r.state, r.studentFirstName),
           data: { pickupRequestId: r.id },
           opened: false,
         });
@@ -231,8 +237,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (e.type === 'guardian.access.changed')
         pushService.emit({
           type: 'access_changed',
-          title: 'Access changed',
-          body: `Your access is now ${labels.guardianState[e.data.state].toLowerCase()}.`,
+          title: t('app.push.accessChanged'),
+          body: t('app.push.accessNow', {
+            state: labels.guardianState[e.data.state].toLowerCase(),
+          }),
           data: {},
           opened: false,
         });

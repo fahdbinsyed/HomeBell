@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using HomeBell.BuildingBlocks.Application;
 using HomeBell.BuildingBlocks.Domain.Contract;
+using HomeBell.BuildingBlocks.Domain.Localization;
 using HomeBell.BuildingBlocks.Infrastructure;
 using HomeBell.BuildingBlocks.Infrastructure.Http;
 using HomeBell.BuildingBlocks.Infrastructure.Security;
@@ -25,7 +26,7 @@ public sealed record ValidityInputDto(string? Mode, int? DurationDays, DateOnly?
 
 public sealed record GuardianValidityDto(string Mode, DateTimeOffset? ValidFrom, DateTimeOffset? ValidUntil, int? DurationDays);
 
-public sealed record InvitationStatusDto(Guid Id, string State, DateTimeOffset ExpiresAt, DateTimeOffset CreatedAt, DateTimeOffset? RedeemedAt);
+public sealed record InvitationStatusDto(Guid Id, string State, DateTimeOffset ExpiresAt, DateTimeOffset CreatedAt, DateTimeOffset? RedeemedAt, InvitationClaimDto? Claim);
 
 public sealed record AdditionalGuardianStudentDto(Guid StudentId, string FirstName);
 
@@ -34,6 +35,12 @@ public sealed record AdditionalGuardianDto(Guid GuardianId, Guid TenantId, strin
     DateTimeOffset? ActivatedAt, DateTimeOffset? LastPickupAt);
 
 public sealed record GuardianInvitationCreatedDto(AdditionalGuardianDto Guardian, string Code, string DeepLink, DateTimeOffset ExpiresAt);
+
+public sealed record InvitationOptionChildDto(Guid StudentId, string FirstName, string? PreferredName, string ClassName, string? SectionName);
+
+public sealed record InvitationOptionSchoolDto(Guid TenantId, string TenantName, bool CanPurchaseSeats, IReadOnlyList<InvitationOptionChildDto> Children);
+
+public sealed record InvitationOptionsDto(IReadOnlyList<InvitationOptionSchoolDto> Schools);
 
 public sealed record CreateGuardianInvitationRequest(Guid? TenantId, Guid? SeatId, string? FullName, string? Phone, string? Relationship, List<Guid>? StudentIds, ValidityInputDto? Validity);
 
@@ -71,6 +78,7 @@ internal sealed class Licensing(
     INotifier notifier,
     IGuardianAccessNotifier accessNotifier,
     IUnitOfWork uow,
+    GuardianSignInSettings signIn,
     IClock clock)
 {
     private const string Alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -155,6 +163,7 @@ internal sealed class Licensing(
         using var _ = tenant.CrossTenant("guardian licensing: the caller's own primary profiles");
         return await db.Guardians.AsNoTracking()
             .Where(g => g.UserId == userId && g.Kind == GuardianKind.Primary && (tenantId == null || g.TenantId == tenantId))
+            .Where(g => !signIn.SchoolCodes || g.State != GuardianState.PendingActivation)
             .ToListAsync(ct);
     }
 
@@ -174,7 +183,7 @@ internal sealed class Licensing(
 
         using var _ = tenant.Scope(g.TenantId);
         var owner = await db.Guardians.AsNoTracking().FirstOrDefaultAsync(x => x.Id == ownerId, ct);
-        return owner?.UserId == userId ? (await db.Guardians.FirstAsync(x => x.Id == guardianId, ct), owner) : throw Problem.NotFound();
+        return owner?.UserId == userId && !(signIn.SchoolCodes && owner.State == GuardianState.PendingActivation) ? (await db.Guardians.FirstAsync(x => x.Id == guardianId, ct), owner) : throw Problem.NotFound();
     }
 
     public static LicenseSeatInfo Seat(LicenseSeat s, DateTimeOffset now) =>
@@ -199,7 +208,7 @@ internal sealed class Licensing(
                     .Select(l => new AdditionalGuardianStudentDto(l.StudentId, names[l.StudentId].FirstName)).ToList(),
                 Validity(g),
                 g.LicenseSeatId ?? Guid.Empty,
-                inv is null ? null : new InvitationStatusDto(inv.Id, inv.EffectiveState(now), inv.ExpiresAt, inv.CreatedAt, inv.RedeemedAt),
+                inv is null ? null : new InvitationStatusDto(inv.Id, inv.EffectiveState(now), inv.ExpiresAt, inv.CreatedAt, inv.RedeemedAt, InvitationClaimDto.Of(inv, now)),
                 g.ActivatedAt, g.LastPickupAt);
         }).ToList();
     }
@@ -306,7 +315,12 @@ internal sealed class Licensing(
     public async Task EndAccessAsync(Guardian g, bool returnSeat, string reasonCode, DateTimeOffset now, CancellationToken ct)
     {
         AccessChanged(g, reasonCode);
-        foreach (var inv in await db.Invitations.Where(i => i.GuardianId == g.Id && i.State == InvitationState.Pending).ToListAsync(ct))
+        db.JoinUnitOfWork();
+        await db.SignInCodes.Where(c => c.GuardianId == g.Id && c.State == SignInCodeState.Open)
+            .ExecuteUpdateAsync(u => u.SetProperty(c => c.State, SignInCodeState.Revoked), ct);
+        // Also one that waits for approval: its claim token must stop working.
+        foreach (var inv in await db.Invitations.Where(i => i.GuardianId == g.Id
+            && (i.State == InvitationState.Pending || i.State == InvitationState.AwaitingApproval)).ToListAsync(ct))
         {
             inv.Revoke();
         }
@@ -315,6 +329,13 @@ internal sealed class Licensing(
         {
             seat.Return(now);
         }
+    }
+
+    /// <summary>One claim, decision, sign-in or resend at a time per invitation. Inside a unit of work.</summary>
+    public static Task LockInvitationAsync(GuardiansDbContext db, Guid invitationId, CancellationToken ct)
+    {
+        db.JoinUnitOfWork();
+        return db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({"invitation:" + invitationId}, 0))", ct);
     }
 
     /// <summary>Queues <c>guardian.access.changed</c> for after the current unit of work commits.</summary>
@@ -326,7 +347,7 @@ internal sealed class Licensing(
 
     public async Task NotifyRedeemedAsync(Guardian g, Guardian owner, CancellationToken ct) =>
         await notifier.NotifyAsync(owner.UserId, g.TenantId, NotificationType.InvitationRedeemed,
-            $"{g.FullName.Split(' ')[0]} accepted your invitation", $"{g.FullName} can now request pickup.",
+            new NotificationText(NotifyText.InvitationRedeemed, new Dictionary<string, string> { ["name"] = g.FullName.Split(' ')[0], ["fullName"] = g.FullName }),
             new Dictionary<string, string> { ["guardianId"] = g.Id.ToString() }, ct);
 }
 
@@ -417,12 +438,23 @@ internal sealed class GuardianInvitations(GuardiansDbContext db, ITenantContext 
     public async Task RedeemAsync(Guid invitationId, Guid userId, string? fullName, CancellationToken cancellationToken)
     {
         var info = await GetAsync(invitationId, cancellationToken) ?? throw Problem.Of(ErrorCodes.InvitationNotFound);
-        var (tz, termEndsAt) = await licensing.TermAsync(info.TenantId, cancellationToken);
-        var now = clock.UtcNow;
         using var _ = tenant.Scope(info.TenantId);
         var inv = await db.Invitations.FirstAsync(i => i.Id == invitationId, cancellationToken);
+        if (inv.State != InvitationState.Pending)
+        {
+            throw Problem.Of(ErrorCodes.InvitationExpired);
+        }
+
+        await ActivateAsync(inv, userId, fullName, byInvitedPerson: true, cancellationToken);
+    }
+
+    /// <summary>The delegate is let in (OTP redeemed, or a phone approved): validity starts now. Inside a unit of work and the tenant scope.</summary>
+    public async Task ActivateAsync(GuardianInvitation inv, Guid userId, string? fullName, bool byInvitedPerson, CancellationToken cancellationToken)
+    {
+        var (tz, termEndsAt) = await licensing.TermAsync(inv.TenantId, cancellationToken);
+        var now = clock.UtcNow;
         var g = await db.Guardians.FirstAsync(x => x.Id == inv.GuardianId, cancellationToken);
-        if (inv.EffectiveState(now) != InvitationState.Pending || g.UserId != userId || g.State != GuardianState.PendingActivation)
+        if (inv.EffectiveState(now) is not (InvitationState.Pending or InvitationState.AwaitingApproval) || g.UserId != userId || g.State != GuardianState.PendingActivation)
         {
             throw Problem.Of(ErrorCodes.InvitationExpired);
         }
@@ -439,8 +471,8 @@ internal sealed class GuardianInvitations(GuardiansDbContext db, ITenantContext 
         inv.Redeem(userId, now);
         g.Activate(now);
         g.SetValidity(g.ValidityMode ?? LicenseValidityMode.Permanent, now, until, days, now);
-        audit.Write(new AuditEntry(AuditAction.InvitationRedeemed, AuditOutcome.Success, "guardian", g.Id.ToString(), TenantId: info.TenantId,
-            ActorIdOverride: userId, ActorDisplayOverride: g.FullName));
+        audit.Write(new AuditEntry(AuditAction.InvitationRedeemed, AuditOutcome.Success, "guardian", g.Id.ToString(), TenantId: inv.TenantId,
+            ActorIdOverride: byInvitedPerson ? userId : null, ActorDisplayOverride: byInvitedPerson ? g.FullName : null));
         await db.SaveChangesAsync(cancellationToken);
         var owner = await db.Guardians.AsNoTracking().FirstAsync(x => x.Id == inv.CreatedByGuardianId, cancellationToken);
         await licensing.NotifyRedeemedAsync(g, owner, cancellationToken);
@@ -505,6 +537,13 @@ internal sealed class GuardianExpirySweep(GuardiansDbContext db, ITenantContext 
                     .Where(g => g.Kind == GuardianKind.Additional && g.State == GuardianState.Active && g.ValidUntil != null && g.ValidUntil <= now)
                     .OrderBy(g => g.ValidUntil).Take(200).Select(g => new { g.Id, g.TenantId }).ToListAsync(cancellationToken))
                 .Select(x => (x.Id, x.TenantId)).ToList();
+        }
+
+        // Finished sign-in codes: the school sees the last 90 days.
+        var old = now.AddDays(-90);
+        using (tenant.CrossTenant("sign-in code clean-up"))
+        {
+            await db.SignInCodes.Where(c => c.ExpiresAt < old).ExecuteDeleteAsync(cancellationToken);
         }
 
         var changed = 0;
@@ -591,6 +630,27 @@ internal static class LicensingEndpoints
             return new AdditionalGuardianListDto(items);
         }).RequireGuardian(PurchaseScopes);
 
+        // What an invitation needs, and no more: the purchase-only session cannot read /v1/me/children.
+        me.MapGet("/invitation-options", async (ICurrentActor actor, Licensing licensing, GuardiansDbContext db, ITenantContext tenant, ITenantDirectory tenants,
+            IStudentDirectory students, IEntitlements entitlements, CancellationToken ct) =>
+        {
+            var owners = (await licensing.MyPrimariesAsync(actor.Id!.Value, null, ct)).Where(g => g.State == GuardianState.Active).ToList();
+            var info = await tenants.GetManyAsync(owners.Select(g => g.TenantId).Distinct().ToList(), ct);
+            var schools = new List<InvitationOptionSchoolDto>();
+            foreach (var owner in owners.Where(o => info.ContainsKey(o.TenantId)).OrderBy(o => info[o.TenantId].Name, StringComparer.OrdinalIgnoreCase))
+            {
+                using var _ = tenant.Scope(owner.TenantId);
+                var ids = await db.Links.AsNoTracking().Where(l => l.GuardianId == owner.Id && l.RemovedAt == null).Select(l => l.StudentId).ToListAsync(ct);
+                var refs = await students.GetManyAsync(owner.TenantId, ids, ct);
+                schools.Add(new InvitationOptionSchoolDto(owner.TenantId, info[owner.TenantId].Name,
+                    await entitlements.HasFeatureAsync(owner.TenantId, FeatureKey.GuardiansAdditionalPurchase, ct),
+                    ids.Where(refs.ContainsKey).Select(id => refs[id]).OrderBy(s => s.FirstName, StringComparer.OrdinalIgnoreCase)
+                        .Select(s => new InvitationOptionChildDto(s.Id, s.FirstName, s.PreferredName, s.ClassName, s.SectionName)).ToList()));
+            }
+
+            return new InvitationOptionsDto(schools);
+        }).RequireGuardian(PurchaseScopes);
+
         me.MapPost("/guardian-invitations", async (CreateGuardianInvitationRequest b, ICurrentActor actor, Licensing licensing, IUserAccounts accounts, IEntitlements entitlements,
             GuardiansOptions options, IUnitOfWork uow, CancellationToken ct) =>
         {
@@ -675,22 +735,27 @@ internal static class LicensingEndpoints
         }).RequireGuardian();
 
         me.MapPost("/guardians/{guardianId:guid}/invitation/resend", async (Guid guardianId, ICurrentActor actor, Licensing licensing, GuardiansDbContext db, ITenantContext tenant,
-            GuardiansOptions options, IAuditWriter audit, IClock clock, CancellationToken ct) =>
+            GuardiansOptions options, IAuditWriter audit, IUnitOfWork uow, IClock clock, CancellationToken ct) =>
         {
             var (g, _) = await licensing.ManagedAsync(actor.Id!.Value, guardianId, ct);
-            var now = clock.UtcNow;
-            using var _ = tenant.Scope(g.TenantId);
-            var inv = await db.Invitations.Where(i => i.GuardianId == g.Id).OrderByDescending(i => i.CreatedAt).FirstOrDefaultAsync(ct);
-            if (inv is null || inv.State is InvitationState.Redeemed or InvitationState.Revoked || g.State != GuardianState.PendingActivation)
+            return await uow.ExecuteAsync(async t =>
             {
-                throw Problem.Of(ErrorCodes.Conflict, "This invitation can no longer be resent.");
-            }
+                var now = clock.UtcNow;
+                using var _ = tenant.Scope(g.TenantId);
+                var latest = await db.Invitations.AsNoTracking().Where(i => i.GuardianId == g.Id).OrderByDescending(i => i.CreatedAt).Select(i => i.Id).FirstOrDefaultAsync(t);
+                await Licensing.LockInvitationAsync(db, latest, t);
+                var inv = await db.Invitations.FirstOrDefaultAsync(i => i.Id == latest, t);
+                if (inv is null || inv.State is InvitationState.Redeemed or InvitationState.Revoked || g.State != GuardianState.PendingActivation)
+                {
+                    throw Problem.Of(ErrorCodes.Conflict, "This invitation can no longer be resent.");
+                }
 
-            var code = Licensing.NewCode();
-            inv.Regenerate(licensing.HashCode(code), now);
-            audit.Write(new AuditEntry(AuditAction.InvitationResent, AuditOutcome.Success, "guardian", g.Id.ToString(), TenantId: g.TenantId));
-            await db.SaveChangesAsync(ct);
-            return new GuardianInvitationCreatedDto((await licensing.ViewsAsync(g.TenantId, [g], ct))[0], code, options.InvitationLinkBase + code, inv.ExpiresAt);
+                var code = Licensing.NewCode();
+                inv.Regenerate(licensing.HashCode(code), now);
+                audit.Write(new AuditEntry(AuditAction.InvitationResent, AuditOutcome.Success, "guardian", g.Id.ToString(), TenantId: g.TenantId));
+                await db.SaveChangesAsync(t);
+                return new GuardianInvitationCreatedDto((await licensing.ViewsAsync(g.TenantId, [g], t))[0], code, options.InvitationLinkBase + code, inv.ExpiresAt);
+            }, ct);
         }).RequireGuardian();
 
         endpoints.MapPost("/v1/t/{tenantId:guid}/license-seats/grants", async (Guid tenantId, GrantSeatsRequest b, GuardiansDbContext db, Licensing licensing,

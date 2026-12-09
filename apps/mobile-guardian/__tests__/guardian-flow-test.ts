@@ -4,7 +4,7 @@
  */
 import { createGuardianClient, unwrap, ApiError } from '@homebell/api-client';
 import { createMockEnvironment, DEMO } from '@homebell/mocks/native';
-import { toE164 } from '@/features/flow-store';
+import { COUNTRIES, toE164 } from '@/features/phone';
 
 const device = {
   platform: 'android' as const,
@@ -29,8 +29,8 @@ function setup() {
 
 describe('guardian flow (mock API)', () => {
   it('normalises phone input to E.164', () => {
-    expect(toE164('555 010 0001')).toBe('+15550100001');
-    expect(toE164('+44 7700 900000')).toBe('+447700900000');
+    expect(toE164('+1 555 010 0001', COUNTRIES[0]!)).toBe('+15550100001');
+    expect(toE164('+44 7700 900000', COUNTRIES[0]!)).toBe('+447700900000');
   });
 
   it('signs in with OTP, requests pickup and confirms', async () => {

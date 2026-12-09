@@ -38,6 +38,8 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
 
     public DbSet<PasswordResetToken> PasswordResets => Set<PasswordResetToken>();
 
+    public DbSet<DeviceMoveCode> DeviceMoveCodes => Set<DeviceMoveCode>();
+
     public DbSet<DeviceTransfer> Transfers => Set<DeviceTransfer>();
 
     public DbSet<CooldownOverride> CooldownOverrides => Set<CooldownOverride>();
@@ -171,6 +173,14 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
             e.Property(x => x.CountryCode).HasMaxLength(5);
             e.Property(x => x.Purpose).HasMaxLength(24);
             e.Property(x => x.IpHash).HasMaxLength(64);
+        });
+        modelBuilder.Entity<DeviceMoveCode>(e =>
+        {
+            e.ToTable("device_move_code");
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => x.UserId);
+            e.HasIndex(x => x.CodeHash).IsUnique();
+            e.Property(x => x.CodeHash).HasMaxLength(64);
         });
         modelBuilder.Entity<PasswordResetToken>(e =>
         {

@@ -86,7 +86,8 @@ export function createHomeBellClient(options: HomeBellClientOptions): HomeBellCl
           .catch(() => null);
         options.onUnauthorized(isProblem(body) ? body : null, response);
       }
-      return response;
+      // Return nothing: Expo's fetch responses are not `instanceof Response`, and openapi-fetch
+      // throws when a middleware returns such an object.
     },
   };
   client.use(headers);

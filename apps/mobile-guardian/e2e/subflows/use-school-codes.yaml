@@ -1,0 +1,29 @@
+# Mock data is not kept when the app restarts, so each school-code flow switches the scenario first: sign in with
+# SMS (default scenario), then Account > Developer > "School sign-in codes". This resets the data and signs out.
+appId: com.neuxplus.homebell
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: phone-input
+- inputText: '+15550100001'
+- tapOn:
+    id: send-code
+- tapOn:
+    id: otp-input
+- inputText: '000000'
+- tapOn:
+    id: accept-terms
+- tapOn: 'Account'
+- scrollUntilVisible:
+    element:
+      id: open-developer
+- tapOn:
+    id: open-developer
+- scrollUntilVisible:
+    element:
+      id: scenario-school_codes
+- tapOn:
+    id: scenario-school_codes
+- assertVisible:
+    id: have-code

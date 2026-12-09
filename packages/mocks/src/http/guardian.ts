@@ -33,6 +33,7 @@ import {
   transferDto,
   CURRENT_TERMS,
 } from '../mappers';
+import { languageError, notificationText } from '../languages';
 import {
   distanceMeters,
   guardianRejection,
@@ -40,8 +41,10 @@ import {
   studentRejection,
 } from '../rules/eligibility';
 import { hasFeature, limitOf } from '../rules/entitlements';
+import { activateDelegate } from '../rules/delegates';
 import { computeValidity } from '../rules/validity';
 import { checkOtp, completeGuardianSignIn, sendOtp } from './auth';
+import { requireMethod } from './sign-in-codes';
 import {
   actorOf,
   body,
@@ -109,7 +112,11 @@ export function guardianHandlers(ctx: MockContext) {
           if (!b.fullName.trim()) return invalid('fullName', 'Name cannot be empty');
           u.fullName = b.fullName.trim();
         }
-        if (b.locale) u.locale = b.locale;
+        if (b.locale !== undefined) {
+          const wrong = languageError(b.locale);
+          if (wrong) return invalid('locale', wrong);
+          u.locale = b.locale;
+        }
         db.touch();
         return json(meDto(db, s));
       }),
@@ -498,6 +505,31 @@ export function guardianHandlers(ctx: MockContext) {
         });
       }),
     ),
+    http.get(
+      `${M}/invitation-options`,
+      handle(({ request }) => {
+        const s = requireGuardian(ctx, request, true);
+        const children = childSummaries(db, s.userId).filter((k) => k.myRole === 'primary');
+        return json({
+          schools: guardianTenantContexts(db, s.userId)
+            .filter((t) => t.kind === 'primary' && t.guardianState === 'active')
+            .map((t) => ({
+              tenantId: t.tenantId,
+              tenantName: t.tenantName,
+              canPurchaseSeats: t.canPurchaseSeats,
+              children: children
+                .filter((k) => k.tenantId === t.tenantId)
+                .map(({ studentId, firstName, preferredName, className, sectionName }) => ({
+                  studentId,
+                  firstName,
+                  preferredName,
+                  className,
+                  sectionName,
+                })),
+            })),
+        });
+      }),
+    ),
     http.post(
       `${M}/guardian-invitations`,
       handle(({ request }) => {
@@ -557,7 +589,7 @@ export function guardianHandlers(ctx: MockContext) {
               platformRoles: [],
               platformStatus: 'active',
               mfaEnabled: false,
-              locale: 'en',
+              locale: null,
               termsVersion: null,
               lastLoginAt: null,
             };
@@ -703,7 +735,8 @@ export function guardianHandlers(ctx: MockContext) {
         g.stateReason = 'Revoked by primary guardian';
         g.stateChangedAt = db.nowIso();
         for (const inv of db.state.invitations.filter(
-          (i) => i.guardianId === g.id && i.state === 'pending',
+          (i) =>
+            i.guardianId === g.id && (i.state === 'pending' || i.state === 'awaiting_approval'),
         ))
           inv.state = 'revoked';
         returnSeat(db, g.seatId);
@@ -752,6 +785,8 @@ export function guardianHandlers(ctx: MockContext) {
         )
           return fail('CONFLICT', 'This invitation can no longer be resent');
         inv.code = db.crockford(10);
+        inv.claim = undefined;
+        inv.wrongPhones = 0;
         inv.state = 'pending';
         inv.expiresAt = db.addDays(3);
         db.audit({
@@ -775,7 +810,8 @@ export function guardianHandlers(ctx: MockContext) {
         const code = b.code.toUpperCase().replace(/[^0-9A-Z]/g, '');
         const inv = db.state.invitations.find((i) => i.code === code);
         if (!inv) return fail('INVITATION_NOT_FOUND');
-        if (inv.state === 'redeemed') return fail('INVITATION_ALREADY_USED');
+        if (inv.state === 'redeemed' || inv.state === 'awaiting_approval')
+          return fail('INVITATION_ALREADY_USED');
         if (inv.state === 'revoked') return fail('INVITATION_REVOKED');
         if (inv.state === 'expired' || inv.expiresAt < db.nowIso())
           return fail('INVITATION_EXPIRED');
@@ -804,6 +840,7 @@ export function guardianHandlers(ctx: MockContext) {
       '*/v1/invitations/:invitationId/otp',
       handle(async ({ request, params }) => {
         if (!request.headers.get('X-Device-Id')) return fail('DEVICE_ID_REQUIRED');
+        requireMethod(ctx, 'otp');
         const b = await body<InvitationOtpRequest>(request);
         const inv =
           db.state.invitations.find(
@@ -821,6 +858,7 @@ export function guardianHandlers(ctx: MockContext) {
       '*/v1/invitations/:invitationId/redeem',
       handle(({ request, params }) => {
         if (!request.headers.get('X-Device-Id')) return fail('DEVICE_ID_REQUIRED');
+        requireMethod(ctx, 'otp');
         return idempotent(ctx, request, `inv:${params.invitationId as string}`, (raw) => {
           const b = JSON.parse(raw) as InvitationRedeemRequest;
           const inv =
@@ -838,30 +876,17 @@ export function guardianHandlers(ctx: MockContext) {
             g.fullName = user.fullName;
           }
           if (b.termsVersion) user.termsVersion = b.termsVersion;
-          inv.state = 'redeemed';
-          inv.redeemedAt = db.nowIso();
-          g.state = 'active';
-          g.activatedAt = db.nowIso();
-          const seat = db.state.seats.find((s) => s.id === g.seatId);
-          const v = computeValidity(
-            db,
-            {
-              mode: g.validityMode ?? 'permanent',
-              durationDays: g.durationDays ?? undefined,
-              validUntil: g.validUntil?.slice(0, 10),
-            },
-            seat?.termEndsAt ?? db.addDays(365),
-          );
-          g.validFrom = v?.validFrom ?? db.nowIso();
-          g.validUntil = v?.validUntil ?? null;
+          activateDelegate(db, inv, g);
           const owner = db.state.guardians.find((x) => x.id === inv.createdByGuardianId)!;
           db.state.notifications.unshift({
             id: db.id(),
             userId: owner.userId,
             tenantId: inv.tenantId,
             type: 'invitation_redeemed',
-            title: `${g.fullName.split(' ')[0]} accepted your invitation`,
-            body: `${g.fullName} can now request pickup.`,
+            ...notificationText(db, owner.userId, inv.tenantId, 'invitationRedeemed', {
+              name: g.fullName.split(' ')[0] ?? g.fullName,
+              fullName: g.fullName,
+            }),
             data: { guardianId: g.id },
             createdAt: db.nowIso(),
             readAt: null,

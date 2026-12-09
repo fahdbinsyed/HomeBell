@@ -2,6 +2,11 @@
  * Shared base styles. Apps import this after `@import "tailwindcss";` and add
  * `@source` for this package so Tailwind generates the classes used by ui-web components.
  */
+@import '@fontsource-variable/plus-jakarta-sans/index.css';
+/* Arabic and Tamil (plan 15, step 3): open-licence Noto fonts shipped with the app, no Google Fonts. The browser
+   downloads them only for pages that show those scripts (unicode-range). */
+@import '@fontsource-variable/noto-sans-arabic/index.css';
+@import '@fontsource-variable/noto-sans-tamil/index.css';
 @import '@homebell/design-tokens/tokens.css';
 
 @layer base {
@@ -12,6 +17,14 @@
   body {
     background: var(--hb-bg);
     color: var(--hb-text);
+  }
+  /* Phone numbers, OTPs and codes read left to right in every language (plan 15, step 3). */
+  input[type='tel'],
+  input[inputmode='numeric'],
+  input[autocomplete='one-time-code'],
+  .font-mono {
+    direction: ltr;
+    unicode-bidi: isolate;
   }
   :focus-visible {
     outline-color: var(--hb-focus);

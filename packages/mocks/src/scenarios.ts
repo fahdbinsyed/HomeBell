@@ -20,6 +20,8 @@ export interface ScenarioFlags {
   otpResendLimit?: boolean;
   /** OTP verification reports the phone as locked. */
   otpLocked?: boolean;
+  /** This deployment signs guardians in with school codes; OTP is off (ADR-0021). */
+  schoolCodes?: boolean;
   /** Background simulation of other guardians/dispatchers (queue activity). Default on. */
   liveSimulation?: boolean;
 }
@@ -258,6 +260,36 @@ export const SCENARIOS: Scenario[] = [
     description: 'Verification reports the phone as temporarily locked.',
     apps: ['guardian'],
     flags: { otpLocked: true },
+  },
+  {
+    id: 'school_codes',
+    label: 'School sign-in codes',
+    description: 'Guardians sign in with school codes; OTP is refused.',
+    apps: ['school', 'guardian'],
+    flags: { schoolCodes: true, liveSimulation: false },
+    apply: (db) => {
+      const g = db.state.guardians.find(
+        (x) => x.tenantId === DEMO.greenfield && x.phone === DEMO.phones.pending,
+      )!;
+      db.state.schoolCodes = true;
+      (db.state.signInCodes ??= []).push({
+        id: db.id(),
+        tenantId: g.tenantId,
+        guardianId: g.id,
+        userId: g.userId,
+        kind: 'desk',
+        qr: DEMO.signInQr,
+        number: DEMO.signInNumber,
+        code: null,
+        wrong: 0,
+        state: 'open',
+        createdAt: db.nowIso(),
+        createdBy: 'Front office',
+        expiresAt: db.addDays(365), // a demo code must outlive the demo
+        usedAt: null,
+        usedOnModel: null,
+      });
+    },
   },
   {
     id: 'duplicate_pickup',

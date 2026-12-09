@@ -6,7 +6,7 @@
     "scheme": "homebell",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
     "ios": {
       "bundleIdentifier": "com.neuxplus.homebell",
       "supportsTablet": false,
@@ -21,7 +21,7 @@
     "android": {
       "package": "com.neuxplus.homebell",
       "adaptiveIcon": {
-        "backgroundColor": "#1F6FEB",
+        "backgroundColor": "#0E5E57",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -42,6 +42,11 @@
               "scheme": "https",
               "host": "homebell.app",
               "pathPrefix": "/invite"
+            },
+            {
+              "scheme": "https",
+              "host": "homebell.app",
+              "pathPrefix": "/sign-in"
             }
           ],
           "category": ["BROWSABLE", "DEFAULT"]
@@ -60,7 +65,7 @@
       [
         "expo-notifications",
         {
-          "color": "#1F6FEB",
+          "color": "#0E5E57",
           "defaultChannel": "pickup",
           "enableRemoteNotifications": true
         }
@@ -69,6 +74,16 @@
         "expo-location",
         {
           "locationWhenInUsePermission": "Your school can require you to be near the school before requesting pickup. HomeBell checks your location only when you tap Request pickup."
+        }
+      ],
+      "expo-font",
+      [
+        "expo-localization",
+        {
+          "supportedLocales": {
+            "ios": ["en", "ar", "ta"],
+            "android": ["en", "ar", "ta"]
+          }
         }
       ]
     ],

@@ -1,18 +1,27 @@
-/** Locale-aware formatting shared by web and mobile (Intl only; no date library). */
-const locale = () => (typeof navigator !== 'undefined' && navigator.language) || 'en-US';
+/** Formatting in the chosen language, shared by web and mobile (Intl only; no date library). */
+import { getLanguage, languageOf, t, type LanguageCode } from './i18n';
+
+/** Intl tag of the chosen language (or `lang`). English keeps the device's own English (en-US, en-IN…) for date order. */
+const locale = (lang: LanguageCode = getLanguage()) => {
+  if (lang !== 'en') return languageOf(lang).intl;
+  const device = typeof navigator !== 'undefined' ? navigator.language : undefined;
+  return device?.toLowerCase().startsWith('en') ? device : 'en-US';
+};
 
 export const formatDate = (
   iso: string | null | undefined,
   opts: Intl.DateTimeFormatOptions = { dateStyle: 'medium' },
+  lang?: LanguageCode,
 ): string =>
   iso
-    ? new Intl.DateTimeFormat(locale(), opts).format(
+    ? new Intl.DateTimeFormat(locale(lang), opts).format(
         new Date(iso.length === 10 ? `${iso}T12:00:00` : iso),
       )
     : '—';
 
-export const formatDateTime = (iso: string | null | undefined): string =>
-  formatDate(iso, { dateStyle: 'medium', timeStyle: 'short' });
+/** `lang` prints in another language than the screen's (sign-in letters in the guardian's language). */
+export const formatDateTime = (iso: string | null | undefined, lang?: LanguageCode): string =>
+  formatDate(iso, { dateStyle: 'medium', timeStyle: 'short' }, lang);
 
 export const formatTime = (iso: string | null | undefined, timeZone?: string): string =>
   iso
@@ -39,11 +48,22 @@ export function formatRelative(iso: string | null | undefined, now: Date = new D
   if (!iso) return '—';
   const diffSec = Math.round((new Date(iso).getTime() - now.getTime()) / 1000);
   const abs = Math.abs(diffSec);
-  if (abs < 45) return 'just now';
+  if (abs < 45) return t('time.justNow');
   if (abs < 45 * 60) return relative(Math.round(diffSec / 60), 'minute');
   if (abs < 22 * 3600) return relative(Math.round(diffSec / 3600), 'hour');
   if (abs < 26 * 86400) return relative(Math.round(diffSec / 86400), 'day');
   return formatDate(iso);
+}
+
+/** "Amira, Omar and Sara" in the chosen language. Older phones without Intl.ListFormat get commas. */
+export function formatList(items: readonly string[]): string {
+  try {
+    if (typeof Intl.ListFormat === 'function')
+      return new Intl.ListFormat(locale(), { type: 'conjunction' }).format(items);
+  } catch {
+    /* fall through */
+  }
+  return items.join(', ');
 }
 
 /** Whole minutes elapsed since `iso` (for queue "waiting" timers). */

@@ -1,7 +1,7 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect } from 'react';
-import { labels } from '@homebell/copy';
+import { labels, t } from '@homebell/copy';
 import { AuthLayout, Button, EmptyState, Logo, StateBadge } from '@homebell/ui-web';
 import { RequireAuth, useLogout } from '@homebell/web-core';
 import type { Me } from '@homebell/contracts';
@@ -26,23 +26,23 @@ function Picker({ me }: { me: Me }) {
   if (only) return null;
   return (
     <AuthLayout
-      brand={<Logo product="for Schools" />}
-      title="Choose a school"
-      subtitle={`Signed in as ${me.fullName}`}
+      brand={<Logo product={t('school.brand')} />}
+      title={t('school.select.title')}
+      subtitle={t('school.select.signedInAs', { name: me.fullName })}
       footer={
         <button
           type="button"
           className="underline"
           onClick={() => logout.mutate(undefined, { onSettled: () => router.replace('/login') })}
         >
-          Sign out
+          {t('school.select.signOut')}
         </button>
       }
     >
       {me.memberships.length === 0 ? (
         <EmptyState
-          title="No school access"
-          description="Your account isn't linked to an active school. Ask your school admin to invite you."
+          title={t('school.select.noAccess')}
+          description={t('school.select.noAccessText')}
         />
       ) : (
         <ul className="flex flex-col gap-2">
@@ -53,8 +53,8 @@ function Picker({ me }: { me: Me }) {
                 className="h-auto w-full justify-between py-3"
                 onClick={() => router.push(target(m.tenantId))}
               >
-                <span className="text-left">
-                  <span className="block font-semibold">{m.tenantName}</span>
+                <span className="text-start">
+                  <span className="block font-bold">{m.tenantName}</span>
                   <span className="block text-xs text-text-muted">{labels.schoolRole[m.role]}</span>
                 </span>
                 <StateBadge

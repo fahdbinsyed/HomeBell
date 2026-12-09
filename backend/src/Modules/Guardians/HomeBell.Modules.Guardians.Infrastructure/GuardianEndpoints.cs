@@ -160,7 +160,7 @@ internal static class GuardianEndpoints
         }).RequireTenantPermission(P.SchoolGuardiansRead);
 
         g.MapPatch("/{guardianId:guid}", async (Guid tenantId, Guid guardianId, HttpRequest req, UpdateGuardianRequest b, GuardiansDbContext db, GuardianViews views,
-            IUserAccounts accounts, IAuditWriter audit, IClock clock, IUnitOfWork uow, CancellationToken ct) =>
+            IUserAccounts accounts, SignInCodes codes, GuardianSignInSettings signIn, IAuditWriter audit, IClock clock, IUnitOfWork uow, CancellationToken ct) =>
         {
             new Validator()
                 .Must(b.FullName is not null || b.Phone is not null, "body", "min_properties", "Nothing to update.")
@@ -188,8 +188,19 @@ internal static class GuardianEndpoints
                         throw Problem.Of(ErrorCodes.GuardianPhoneInUse);
                     }
 
+                    if (signIn.SchoolCodes && guardian.Kind == GuardianKind.Additional)
+                    {
+                        // They enter through the invitation to their own number; nobody approved the new one.
+                        throw Problem.Of(ErrorCodes.Conflict, "Revoke this guardian and invite the new number.");
+                    }
+
                     var userId = await accounts.EnsureByPhoneAsync(phone, guardian.FullName, t);
                     guardian.ChangePhone(phone, userId, clock.UtcNow);
+                    if (signIn.SchoolCodes)
+                    {
+                        guardian.RequireActivation(clock.UtcNow);
+                        await codes.CancelOpenAsync(guardian.Id, t);
+                    }
                 }
 
                 audit.Write(new AuditEntry(AuditAction.GuardianUpdated, AuditOutcome.Success, "guardian", guardian.Id.ToString(),
@@ -272,8 +283,9 @@ internal static class GuardianEndpoints
             return Results.Json(GuardianCooldownOverrideDto.From(o), JsonDefaults.Options, statusCode: StatusCodes.Status201Created);
         }).RequireTenantPermission(P.SchoolDevicesOverride, isWrite: true);
 
-        g.MapPost("/{guardianId:guid}/send-welcome", async (Guid tenantId, Guid guardianId, GuardiansDbContext db, ITenantDirectory tenants, IOtpSender sms, IAuditWriter audit, IClock clock, CancellationToken ct) =>
+        g.MapPost("/{guardianId:guid}/send-welcome", async (Guid tenantId, Guid guardianId, GuardiansDbContext db, ITenantDirectory tenants, IOtpSender sms, GuardianSignInSettings signIn, IAuditWriter audit, IClock clock, CancellationToken ct) =>
         {
+            signIn.Require(GuardianSignInMethod.Otp);
             var guardian = await Find(db, guardianId, ct);
             var now = clock.UtcNow;
             if (guardian.LastWelcomeSentAt is { } last && last > now.AddHours(-24))
@@ -305,7 +317,7 @@ internal static class GuardianEndpoints
     }
 
     private static void MapStateChange(RouteGroupBuilder g, string verb, string permission, string[] from, string action, Action<Guardian, string, DateTimeOffset> apply) =>
-        g.MapPost($"/{{guardianId:guid}}/{verb}", async (Guid tenantId, Guid guardianId, GuardianStateChangeRequest b, GuardiansDbContext db, GuardianViews views, Licensing licensing,
+        g.MapPost($"/{{guardianId:guid}}/{verb}", async (Guid tenantId, Guid guardianId, GuardianStateChangeRequest b, GuardiansDbContext db, GuardianViews views, Licensing licensing, SignInCodes codes,
             IUnitOfWork uow, IAuditWriter audit, IClock clock, CancellationToken ct) =>
         {
             new Validator().Required("reason", b.Reason).MinLength("reason", b.Reason?.Trim(), 3).MaxLength("reason", b.Reason, 500).MaxLength("note", b.Note, 2000).ThrowIfInvalid();
@@ -319,6 +331,7 @@ internal static class GuardianEndpoints
             {
                 apply(guardian, b.Reason!.Trim(), clock.UtcNow);
                 audit.Write(new AuditEntry(action, AuditOutcome.Success, "guardian", guardian.Id.ToString(), Data: new Dictionary<string, object?> { ["reason"] = b.Reason, ["note"] = b.Note }));
+                await codes.CancelOpenAsync(guardian.Id, t);
                 await db.SaveChangesAsync(t);
                 licensing.AccessChanged(guardian, $"school_{verb}");
             }, ct);

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { unwrap } from '@homebell/api-client';
 import { relationshipValues, type Relationship, type Student } from '@homebell/contracts';
-import { labels } from '@homebell/copy';
+import { labels, t, toAsciiDigits } from '@homebell/copy';
 import {
   Banner,
   Button,
@@ -61,7 +61,7 @@ export default function NewGuardianPage() {
       ),
     onSuccess: (g) => {
       void qc.invalidateQueries({ queryKey: schoolKey(tenantId, 'guardians') });
-      toast(`${g.fullName} added`);
+      toast(t('school.guardianNew.added', { name: g.fullName }));
       router.push(`/t/${tenantId}/guardians/${g.id}`);
     },
   });
@@ -69,31 +69,34 @@ export default function NewGuardianPage() {
   return (
     <>
       <PageHeader
-        title="Add primary guardian"
-        breadcrumbs={[{ label: 'Guardians', href: `/t/${tenantId}/guardians` }, { label: 'Add' }]}
-        description="Use this when a student has no primary guardian yet. Additional guardians (spouse, driver…) are invited by the primary guardian from the app."
+        title={t('school.guardianNew.addPrimaryGuardian')}
+        breadcrumbs={[
+          { label: t('school.guardianNew.guardians'), href: `/t/${tenantId}/guardians` },
+          { label: t('school.guardianNew.add') },
+        ]}
+        description={t('school.guardianNew.useThisWhenA')}
       />
       <div className="flex max-w-3xl flex-col gap-6">
         {create.error && <Banner tone="danger">{messageFor(create.error)}</Banner>}
-        <Card title="Guardian">
+        <Card title={t('school.guardianNew.guardian')}>
           <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="Full name" required>
+            <Field label={t('school.guardianNew.fullName')} required>
               {(p) => (
                 <Input {...p} value={fullName} onChange={(e) => setFullName(e.target.value)} />
               )}
             </Field>
-            <Field label="Mobile number" required error={errs.phone}>
+            <Field label={t('school.guardianNew.mobileNumber')} required error={errs.phone}>
               {(p) => (
                 <Input
                   {...p}
                   type="tel"
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
+                  onChange={(e) => setPhone(toAsciiDigits(e.target.value))}
                   placeholder="+1 555 123 4567"
                 />
               )}
             </Field>
-            <Field label="Relationship">
+            <Field label={t('school.guardianNew.relationship')}>
               {(p) => (
                 <Select
                   {...p}
@@ -108,11 +111,14 @@ export default function NewGuardianPage() {
             </Field>
           </div>
         </Card>
-        <Card title="Children" description="Select the students this guardian can pick up.">
+        <Card
+          title={t('school.guardianNew.children')}
+          description={t('school.guardianNew.selectTheStudentsThis')}
+        >
           <Input
             type="search"
-            placeholder="Search students"
-            aria-label="Search students"
+            placeholder={t('school.guardianNew.searchStudents')}
+            aria-label={t('school.guardianNew.searchStudents')}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -120,11 +126,14 @@ export default function NewGuardianPage() {
             {(students.items ?? []).map((s) => (
               <li key={s.id}>
                 <Checkbox
-                  label={`${s.firstName} ${s.lastName} · ${s.className}`}
+                  label={t('school.guardianNew.studentLine', {
+                    name: `${s.firstName} ${s.lastName}`,
+                    class: s.className,
+                  })}
                   description={
                     s.primaryGuardian
-                      ? `Primary guardian: ${s.primaryGuardian.fullName} — this link will be additional`
-                      : 'No primary guardian — this guardian becomes primary'
+                      ? t('school.guardianNew.hasPrimary', { name: s.primaryGuardian.fullName })
+                      : t('school.guardianNew.noPrimary')
                   }
                   checked={!!picked[s.id]}
                   onChange={(e) => setPicked((x) => ({ ...x, [s.id]: e.target.checked }))}
@@ -139,10 +148,10 @@ export default function NewGuardianPage() {
             disabled={!fullName.trim() || phone.length < 8 || ids.length === 0}
             onClick={() => create.mutate()}
           >
-            Add guardian
+            {t('school.guardianNew.addGuardian')}
           </Button>
           <Button variant="secondary" onClick={() => router.back()}>
-            Cancel
+            {t('school.guardianNew.cancel')}
           </Button>
         </div>
       </div>

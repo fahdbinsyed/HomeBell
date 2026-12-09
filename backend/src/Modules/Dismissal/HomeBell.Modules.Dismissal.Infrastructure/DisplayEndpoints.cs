@@ -30,7 +30,7 @@ public sealed record PairingSessionDto(Guid PairingSessionId, string PairingCode
 
 public sealed record PairingSessionStatusDto(string Status, string? DisplayToken, Guid? DisplayId, Guid? TenantId);
 
-public sealed record DisplayFeedSettingsDto(string SchoolName, int FollowUpAfterMinutes, string? LogoUrl, string? PrimaryColor, string Theme);
+public sealed record DisplayFeedSettingsDto(string SchoolName, int FollowUpAfterMinutes, string? LogoUrl, string? PrimaryColor, string Theme, string Language);
 
 public sealed record DisplayFeedDto(Guid TenantId, Guid DisplayId, string DisplayName, DateOnly QueueDate, long Seq, IReadOnlyList<DisplayItemDto> Items,
     IReadOnlyList<string> ClassLabels, DisplayFeedSettingsDto Settings, DateTimeOffset GeneratedAt);
@@ -282,7 +282,7 @@ internal static class DisplayEndpoints
             return new DisplayFeedDto(d.TenantId, d.Id, d.Name, date, await db.LatestSeqAsync(d.TenantId, date, ct),
                 rows.Select(p => PickupViews.DisplayItem(p, s)).ToList(),
                 PickupViews.ClassLabels(s, await classes.ListAsync(d.TenantId, ct)),
-                new DisplayFeedSettingsDto(s.SchoolName, s.RequestedStaleMinutes, s.LogoUrl, s.PrimaryColor, s.DisplayTheme),
+                new DisplayFeedSettingsDto(s.SchoolName, s.RequestedStaleMinutes, s.LogoUrl, s.PrimaryColor, s.DisplayTheme, s.DefaultLanguage),
                 clock.UtcNow);
         });
 

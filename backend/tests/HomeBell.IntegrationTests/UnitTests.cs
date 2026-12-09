@@ -63,3 +63,32 @@ public sealed class LogMaskingTests
     public void Unknown_sensitive_data_is_never_written_in_clear() =>
         Assert.Equal("[MASKED:11 chars]", SensitiveData.Mask("secret note"));
 }
+
+/// <summary>Plan 15 (ADR-0022): which language a person gets, and server-written text.</summary>
+public sealed class LanguageRuleTests
+{
+    [Fact]
+    public void Picks_the_persons_choice_when_offered_else_the_school_default_else_English()
+    {
+        Assert.Equal("ar", HomeBell.BuildingBlocks.Domain.Localization.Languages.Pick("ar", ["en", "ar"], "en"));
+        Assert.Equal("en", HomeBell.BuildingBlocks.Domain.Localization.Languages.Pick("ta", ["en", "ar"], "en"));
+        Assert.Equal("ar", HomeBell.BuildingBlocks.Domain.Localization.Languages.Pick(null, ["en", "ar"], "ar"));
+        Assert.Equal("ta", HomeBell.BuildingBlocks.Domain.Localization.Languages.Pick("ta", null, null));
+        Assert.Equal("en", HomeBell.BuildingBlocks.Domain.Localization.Languages.Pick("xx", null, "xx"));
+        Assert.True(HomeBell.BuildingBlocks.Domain.Localization.Languages.IsAllowed("en", allowDrafts: false));
+        Assert.False(HomeBell.BuildingBlocks.Domain.Localization.Languages.IsAllowed("ar", allowDrafts: false));
+        Assert.True(HomeBell.BuildingBlocks.Domain.Localization.Languages.IsAllowed("ar", allowDrafts: true));
+    }
+
+    [Fact]
+    public void Writes_text_with_values_and_isolates_them_in_right_to_left_text()
+    {
+        var values = new Dictionary<string, string> { ["school"] = "Greenfield", ["device"] = "Pixel 8" };
+        var en = HomeBell.BuildingBlocks.Domain.Localization.Languages.Notification("en", "codeUsed", values);
+        Assert.Equal("A code from Greenfield was used on Pixel 8. If this was not you, contact the school.", en.Body);
+        var ar = HomeBell.BuildingBlocks.Domain.Localization.Languages.Notification("ar", "codeUsed", values);
+        Assert.Contains("⁨Pixel 8⁩", ar.Body, StringComparison.Ordinal);
+        Assert.Equal(en, HomeBell.BuildingBlocks.Domain.Localization.Languages.Notification("xx", "codeUsed", values));
+        Assert.Throws<ArgumentException>(() => HomeBell.BuildingBlocks.Domain.Localization.Languages.Notification("en", "nope", null));
+    }
+}

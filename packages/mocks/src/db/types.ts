@@ -135,7 +135,8 @@ export interface UserRecord {
   platformRoles: PlatformRole[];
   platformStatus: MembershipState;
   mfaEnabled: boolean;
-  locale: string;
+  /** The language the person chose (ADR-0022); null until they choose. */
+  locale: string | null;
   termsVersion: string | null;
   lastLoginAt: string | null;
 }
@@ -312,6 +313,38 @@ export interface InvitationRecord {
   state: InvitationState;
   createdAt: string;
   redeemedAt: string | null;
+  wrongPhones?: number;
+  claim?: {
+    claimId: string;
+    /** Null when claimed from inside the invited account. */
+    token: string | null;
+    deviceId: string;
+    platform: DevicePlatform;
+    model: string;
+    claimedAt: string;
+    fullName: string | null;
+    termsVersion: string | null;
+    completed: boolean;
+  };
+}
+
+/** Secrets are kept in clear in the mock only; the server stores keyed hashes. */
+export interface SignInCodeRecord {
+  id: string;
+  tenantId: string | null;
+  guardianId: string | null;
+  userId: string;
+  kind: 'desk' | 'link' | 'move';
+  qr: string | null;
+  number: string | null;
+  code: string | null;
+  wrong: number;
+  state: 'open' | 'used' | 'revoked' | 'locked';
+  createdAt: string;
+  createdBy: string;
+  expiresAt: string;
+  usedAt: string | null;
+  usedOnModel: string | null;
 }
 
 export interface PurchaseIntentRecord {
@@ -434,7 +467,7 @@ export interface SupportSessionRecord {
 }
 
 export interface MockState {
-  version: 1;
+  version: 2;
   tenants: TenantRecord[];
   lifecycleHistory: LifecycleHistoryRecord[];
   subscriptions: SubscriptionRecord[];
@@ -458,6 +491,10 @@ export interface MockState {
   links: LinkRecord[];
   seats: SeatRecord[];
   invitations: InvitationRecord[];
+  /** Absent in states saved before school codes. */
+  signInCodes?: SignInCodeRecord[];
+  /** School codes are the sign-in method: pending profiles stay hidden until their own code is used. */
+  schoolCodes?: boolean;
   purchaseIntents: PurchaseIntentRecord[];
   pickups: PickupRecord[];
   queueEvents: QueueEventRecord[];

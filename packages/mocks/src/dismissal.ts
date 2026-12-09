@@ -4,6 +4,7 @@
  * stay consistent. SIMULATION of 06-state-machines.md §1.
  */
 import type { MockDb } from './db/db';
+import { notificationText } from './languages';
 import type { ActorRecord, PickupRecord } from './db/types';
 import { displayItem, guardianPickup, isDisplayed, queueItem, openPositions } from './mappers';
 
@@ -78,8 +79,8 @@ function publish(
 function notifyGuardians(
   db: MockDb,
   p: PickupRecord,
-  title: string,
-  bodyText: string,
+  key: 'pickupOnTheWay' | 'pickupReminder',
+  values: Record<string, string>,
   type: 'pickup_status' | 'pickup_reminder' = 'pickup_status',
 ): void {
   const userIds = new Set(
@@ -89,13 +90,14 @@ function notifyGuardians(
       .filter((x): x is string => !!x),
   );
   for (const userId of userIds) {
+    const { title, body } = notificationText(db, userId, p.tenantId, key, values);
     db.state.notifications.unshift({
       id: db.id(),
       userId,
       tenantId: p.tenantId,
       type,
       title,
-      body: bodyText,
+      body,
       data: { pickupRequestId: p.id },
       createdAt: db.nowIso(),
       readAt: null,
@@ -209,12 +211,10 @@ export function sendOut(db: MockDb, p: PickupRecord, actor: ActorRecord): Pickup
     x.sentOutAt = db.nowIso();
     x.sentOutBy = actor;
   });
-  notifyGuardians(
-    db,
-    p,
-    `${s.preferredName ?? s.firstName} is on the way`,
-    `${db.tenant(p.tenantId)?.name} sent ${s.preferredName ?? s.firstName} out. Confirm once you have them.`,
-  );
+  notifyGuardians(db, p, 'pickupOnTheWay', {
+    child: s.preferredName ?? s.firstName,
+    school: db.tenant(p.tenantId)?.name ?? '',
+  });
   return p;
 }
 
@@ -275,13 +275,7 @@ export function sweepTimeouts(db: MockDb): PickupRecord[] {
     const { sentOutReminderMinutes, sentOutExceptionMinutes } = t.settings.dismissal.timeouts;
     if (!p.reminderSentAt && p.sentOutAt < db.addMinutes(-sentOutReminderMinutes)) {
       p.reminderSentAt = db.nowIso();
-      notifyGuardians(
-        db,
-        p,
-        'Please confirm pickup',
-        'Tap "Confirm picked up" once your child is with you.',
-        'pickup_reminder',
-      );
+      notifyGuardians(db, p, 'pickupReminder', {}, 'pickup_reminder');
       changed.push(p);
     }
     if (p.sentOutAt < db.addMinutes(-sentOutExceptionMinutes)) {

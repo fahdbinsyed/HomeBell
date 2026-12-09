@@ -1,6 +1,7 @@
 using System.Text.Json;
 using HomeBell.BuildingBlocks.Application;
 using HomeBell.BuildingBlocks.Domain.Contract;
+using HomeBell.BuildingBlocks.Domain.Localization;
 using HomeBell.BuildingBlocks.Infrastructure;
 using HomeBell.BuildingBlocks.Infrastructure.Http;
 using HomeBell.BuildingBlocks.Infrastructure.Persistence;
@@ -152,8 +153,16 @@ public sealed class NotificationsDbContext(DbContextOptions<NotificationsDbConte
     }
 }
 
-internal sealed class Notifier(NotificationsDbContext db, IClock clock) : INotifier
+internal sealed class Notifier(NotificationsDbContext db, INotificationLanguage language, IClock clock) : INotifier
 {
+    public async Task<Guid> NotifyAsync(Guid userId, Guid? tenantId, string type, NotificationText text, IReadOnlyDictionary<string, string>? data, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var lang = await language.ForAsync(userId, tenantId, cancellationToken);
+        var (title, body) = Languages.Notification(lang, text.Key, text.Values);
+        return await NotifyAsync(userId, tenantId, type, title, body, data, cancellationToken);
+    }
+
     public async Task<Guid> NotifyAsync(Guid userId, Guid? tenantId, string type, string title, string body, IReadOnlyDictionary<string, string>? data, CancellationToken cancellationToken)
     {
         var n = new Notification(Guid.CreateVersion7(), userId, tenantId, type, title, body, JsonSerializer.Serialize(data ?? new Dictionary<string, string>()), clock.UtcNow);

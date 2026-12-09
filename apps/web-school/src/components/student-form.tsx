@@ -2,7 +2,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { unwrap } from '@homebell/api-client';
 import { dismissalEligibilityValues, type DismissalEligibility } from '@homebell/contracts';
-import { labels } from '@homebell/copy';
+import { labels, t } from '@homebell/copy';
 import { Field, Input, Select, Textarea } from '@homebell/ui-web';
 import { useApi } from '@homebell/web-core';
 import { schoolKey } from '@/lib/school';
@@ -43,7 +43,7 @@ export function StudentFormFields({
   const sections = classes.data?.items.find((c) => c.id === value.classId)?.sections ?? [];
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <Field label="First name" required error={errors.firstName}>
+      <Field label={t('school.studentForm.firstName')} required error={errors.firstName}>
         {(p) => (
           <Input
             {...p}
@@ -52,12 +52,15 @@ export function StudentFormFields({
           />
         )}
       </Field>
-      <Field label="Last name" required error={errors.lastName}>
+      <Field label={t('school.studentForm.lastName')} required error={errors.lastName}>
         {(p) => (
           <Input {...p} value={value.lastName} onChange={(e) => set('lastName', e.target.value)} />
         )}
       </Field>
-      <Field label="Preferred name" hint="Shown on screens instead of the first name.">
+      <Field
+        label={t('school.studentForm.preferredName')}
+        hint={t('school.studentForm.shownOnScreensInstead')}
+      >
         {(p) => (
           <Input
             {...p}
@@ -66,7 +69,7 @@ export function StudentFormFields({
           />
         )}
       </Field>
-      <Field label="Student number">
+      <Field label={t('school.studentForm.studentNumber')}>
         {(p) => (
           <Input
             {...p}
@@ -75,18 +78,18 @@ export function StudentFormFields({
           />
         )}
       </Field>
-      <Field label="Class" required error={errors.classId}>
+      <Field label={t('school.studentForm.class')} required error={errors.classId}>
         {(p) => (
           <Select
             {...p}
             value={value.classId}
             onChange={(e) => onChange({ ...value, classId: e.target.value, sectionId: '' })}
-            placeholder="Choose a class"
+            placeholder={t('school.studentForm.chooseAClass')}
             options={(classes.data?.items ?? []).map((c) => ({ value: c.id, label: c.name }))}
           />
         )}
       </Field>
-      <Field label="Section">
+      <Field label={t('school.studentForm.section')}>
         {(p) => (
           <Select
             {...p}
@@ -94,18 +97,18 @@ export function StudentFormFields({
             onChange={(e) => set('sectionId', e.target.value)}
             placeholder={
               !value.classId
-                ? 'Choose a class first'
+                ? t('school.studentForm.classFirst')
                 : sections.length
-                  ? 'No section'
-                  : 'No sections in this class'
+                  ? t('school.studentForm.noSection')
+                  : t('school.studentForm.noSectionsInThis')
             }
             options={sections.map((s) => ({ value: s.id, label: s.name }))}
           />
         )}
       </Field>
       <Field
-        label="Dismissal eligibility"
-        hint="“On hold” and “Not eligible” block guardian pickup requests."
+        label={t('school.studentForm.dismissalEligibility')}
+        hint={t('school.studentForm.onHoldAndNot')}
       >
         {(p) => (
           <Select
@@ -119,15 +122,15 @@ export function StudentFormFields({
           />
         )}
       </Field>
-      <Field label="Notes" className="sm:col-span-2">
+      <Field label={t('school.studentForm.notes')} className="sm:col-span-2">
         {(p) => (
           <Textarea {...p} value={value.notes} onChange={(e) => set('notes', e.target.value)} />
         )}
       </Field>
       {showRestricted && (
         <Field
-          label="Restrictions (confidential)"
-          hint="Visible to school admins only — e.g. custody orders."
+          label={t('school.studentForm.restrictionsConfidential')}
+          hint={t('school.studentForm.visibleToSchoolAdmins')}
           className="sm:col-span-2"
         >
           {(p) => (

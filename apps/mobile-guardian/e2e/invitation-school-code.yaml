@@ -1,0 +1,36 @@
+# Invited family member accepts with school codes: no SMS, the phone then waits for the inviter's approval
+# (mock scenario "School sign-in codes"). Approving needs the inviter's phone; that part is covered by jest
+# (__tests__/school-code-test.tsx) and by hand on real phones. Android + iOS.
+appId: com.neuxplus.homebell
+---
+- runFlow: subflows/use-school-codes.yaml
+- tapOn:
+    id: start-invite
+- tapOn:
+    id: invite-code-input
+- inputText: 'GRNFD7K2QX'
+- tapOn:
+    id: lookup-invite
+- assertVisible:
+    id: redeem-invite-screen
+- assertNotVisible:
+    id: invite-otp
+- tapOn:
+    id: invite-phone
+- inputText: '+15550100099'
+- tapOn:
+    id: invite-send-code
+- assertVisible: "That number doesn't match the invitation."
+- tapOn:
+    id: invite-phone
+- eraseText
+- inputText: '+15550100010'
+- tapOn:
+    id: invite-send-code
+- assertVisible:
+    id: waiting-screen
+- assertVisible: 'Waiting for approval'
+- tapOn: 'Stop waiting'
+- tapOn: 'Stop|STOP' # Android may show alert buttons in capitals
+- assertVisible:
+    id: have-code
