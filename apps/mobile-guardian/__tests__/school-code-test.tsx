@@ -150,6 +150,31 @@ describe('links and typed codes', () => {
       expect(parseSignInLink(bad)).toBeNull();
   });
 
+  it('accepts the UAT link host only where it is configured', () => {
+    const uat = 'links.staging.example.com';
+    expect(parseSignInLink(`https://${uat}/sign-in#c=ABCDEFGHJK`, uat)).toEqual({
+      proof: 'code',
+      secret: 'ABCDEFGHJK',
+    });
+    expect(parseSignInLink(`https://${uat}/sign-in#c=ABCDEFGHJK`)).toBeNull(); // the real app's host is homebell.app
+    expect(parseSignInLink('https://homebell.app/sign-in#c=ABCDEFGHJK', uat)).toBeNull();
+    for (const bad of [
+      'https://linksXstaging.example.com/sign-in#c=ABCDEFGHJK', // the dot is not a wildcard
+      `https://${uat}.evil.com/sign-in#c=ABCDEFGHJK`,
+      `http://${uat}/sign-in#c=ABCDEFGHJK`,
+    ])
+      expect(parseSignInLink(bad, uat)).toBeNull();
+  });
+
+  it('never routes a sign-in link, whatever its host or scheme', () => {
+    for (const path of [
+      'https://links.staging.example.com/sign-in#c=BAD',
+      'homebell-uat://sign-in#q=qr_x2345678',
+      'https://homebell.app/sign-in',
+    ])
+      expect(redirectSystemPath({ path, initial: false })).toBe('/');
+  });
+
   it('keeps the secret out of the route', () => {
     const path = redirectSystemPath({
       path: 'https://homebell.app/sign-in#q=qr_abcdefgh',

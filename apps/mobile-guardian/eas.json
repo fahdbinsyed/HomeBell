@@ -18,6 +18,20 @@
       "channel": "preview",
       "env": { "EXPO_PUBLIC_HB_API_MODE": "mock" }
     },
+    "uat": {
+      "channel": "uat",
+      "env": { "APP_VARIANT": "uat", "EXPO_PUBLIC_HB_API_MODE": "real" }
+    },
+    "uat-android": {
+      "extends": "uat",
+      "distribution": "internal",
+      "android": { "buildType": "apk" }
+    },
+    "uat-ios": {
+      "extends": "uat",
+      "distribution": "store",
+      "autoIncrement": true
+    },
     "production": {
       "channel": "production",
       "autoIncrement": true,
@@ -25,6 +39,9 @@
     }
   },
   "submit": {
+    "uat-ios": {
+      "ios": {}
+    },
     "production": {
       "android": { "track": "internal" },
       "ios": {}
