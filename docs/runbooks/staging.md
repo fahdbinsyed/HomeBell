@@ -73,7 +73,10 @@ Actions → **Deploy staging** → Run workflow, pick the branch and the target.
 runs `docker compose pull` and `up -d`. Migrations run first; if they fail, the API does not start and the
 job fails.
 
-Until PR #2 is merged, deploy from its branch. Once it is merged, deploy from `main`.
+GitHub shows a hand-run workflow only once its file is on the default branch, so **Deploy staging**
+appears after this workflow reaches `main` (merge the sign-in codes PR, then the staging PR). Deploy
+from `main` after that. An older branch without `--invite-owner` and the first-password fix cannot set
+up a new staging copy.
 
 ## First start: the platform owner
 
@@ -100,7 +103,7 @@ admin exists, so it cannot add accounts later.
 Staging holds test data only, but a nightly dump avoids rebuilding the UAT school after a mistake:
 
 ```sh
-# crontab -e (deploy user)
+# once: mkdir -p ~/backups, then crontab -e (deploy user)
 30 1 * * * cd ~/homebell-staging && docker compose exec -T postgres pg_dump -U homebell_owner -Fc homebell > ~/backups/homebell-$(date +\%a).dump
 ```
 
