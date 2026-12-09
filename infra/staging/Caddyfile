@@ -1,0 +1,22 @@
+# HTTPS for the four staging host names. HB_TLS is an email address (real certificates from Let's Encrypt;
+# the names must point at this server and ports 80 and 443 must be open) or `internal` (local testing only).
+
+{$HB_API_HOST} {
+	tls {$HB_TLS}
+	reverse_proxy api:8080
+}
+
+{$HB_SCHOOL_HOST} {
+	tls {$HB_TLS}
+	reverse_proxy web-school:3000
+}
+
+{$HB_PLATFORM_HOST} {
+	tls {$HB_TLS}
+	reverse_proxy web-platform:3000
+}
+
+{$HB_DISPLAY_HOST} {
+	tls {$HB_TLS}
+	reverse_proxy web-display:3000
+}

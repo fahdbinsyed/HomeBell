@@ -122,8 +122,27 @@ if (config.GetValue("Database:MigrateOnStartup", app.Environment.IsDevelopment()
 
     if (args.Contains("--migrate"))
     {
-        return;
+        return 0;
     }
+}
+
+// One-off on a new deployment: `--invite-owner <email> <full name>` emails the first platform super admin an
+// invitation, then exits. It refuses (exit 1) once any super admin exists.
+var ownerArg = Array.IndexOf(args, "--invite-owner");
+if (ownerArg >= 0)
+{
+    if (args.Length < ownerArg + 3)
+    {
+        Console.Error.WriteLine("Usage: --invite-owner <email> <full name>");
+        return 2;
+    }
+
+    await using var scope = app.Services.CreateAsyncScope();
+    var invited = await scope.ServiceProvider.GetRequiredService<HomeBell.Modules.Identity.Infrastructure.PlatformOwnerBootstrap>()
+        .InviteAsync(args[ownerArg + 1], string.Join(' ', args[(ownerArg + 2)..]), CancellationToken.None);
+    LogHelper.WriteLine(invited ? AppLogLevel.Info : AppLogLevel.Warning, Guid.CreateVersion7(),
+        invited ? "First platform owner invited; the invitation email has been sent" : "Not invited: a platform super admin already exists");
+    return invited ? 0 : 1;
 }
 
 if (!app.Environment.IsDevelopment() && !app.Environment.IsEnvironment("Testing") && trustedProxies.Length == 0 && trustedNetworks.Length == 0)
@@ -134,6 +153,7 @@ if (!app.Environment.IsDevelopment() && !app.Environment.IsEnvironment("Testing"
 
 LogHelper.WriteLine(AppLogLevel.Info, Guid.CreateVersion7(), $"HomeBell API starting ({app.Environment.EnvironmentName})");
 await app.RunAsync();
+return 0;
 
 /// <summary>Entry point marker for WebApplicationFactory in integration tests.</summary>
 public partial class Program;

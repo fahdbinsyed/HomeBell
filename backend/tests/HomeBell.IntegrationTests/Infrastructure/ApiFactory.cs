@@ -37,6 +37,9 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     /// <summary>Draft languages (Arabic, Tamil) may be chosen, as in Development (ADR-0022).</summary>
     protected virtual bool AllowDraftLanguages => true;
 
+    /// <summary>Demo data (schools, staff, a platform owner). Off for a deployment that starts empty.</summary>
+    protected virtual bool SeedDemo => true;
+
     public TestClock Clock { get; } = new();
 
     public CapturingOtpSender Otp { get; } = new();
@@ -67,7 +70,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("ConnectionStrings:Database", AppConnectionString);
         builder.UseSetting("ConnectionStrings:Redis", _redis.GetConnectionString());
         builder.UseSetting("Database:MigrateOnStartup", "true");
-        builder.UseSetting("Seed:Demo", "true");
+        builder.UseSetting("Seed:Demo", SeedDemo ? "true" : "false");
         builder.UseSetting("Otp:DevelopmentFixedCode", "000000");
         builder.UseSetting("Otp:AllowedCountryCodes:0", "+1");
         builder.UseSetting("Otp:AllowedCountryCodes:1", "+971");
@@ -119,6 +122,12 @@ public sealed class SchoolCodeApiFactory : ApiFactory
     protected override string SignInMethod => "school_code";
 
     protected override bool AllowDraftLanguages => false;
+}
+
+/// <summary>A new deployment with no demo data: no schools and no platform users yet.</summary>
+public sealed class EmptyApiFactory : ApiFactory
+{
+    protected override bool SeedDemo => false;
 }
 
 /// <summary>Controllable clock; tests that travel in time must call <see cref="Reset"/> in a finally block.</summary>

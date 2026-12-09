@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Mail;
 using HomeBell.BuildingBlocks.Application;
 using HomeBell.BuildingBlocks.Domain.Contract;
@@ -30,6 +31,27 @@ public sealed class SmtpOptions
     public int Port { get; set; } = 1025;
 
     public string From { get; set; } = "HomeBell <no-reply@homebell.test>";
+
+    /// <summary>STARTTLS (usually port 587). System.Net.Mail cannot do implicit TLS (port 465). Off for Mailpit.</summary>
+    public bool EnableSsl { get; set; }
+
+    /// <summary>Relay login. Leave both empty for a relay that needs none (Mailpit).</summary>
+    public string? Username { get; set; }
+
+    public string? Password { get; set; }
+
+    /// <summary>Builds the client; the login is used only when a username is set.</summary>
+    public SmtpClient CreateClient()
+    {
+        var client = new SmtpClient(Host, Port) { EnableSsl = EnableSsl };
+        if (!string.IsNullOrWhiteSpace(Username))
+        {
+            client.UseDefaultCredentials = false;
+            client.Credentials = new NetworkCredential(Username, Password);
+        }
+
+        return client;
+    }
 
     /// <summary>"smtp" (dev: Mailpit) or "none" (OTP sends fail with OTP_TEMPORARILY_UNAVAILABLE until an SMS provider is chosen).</summary>
     public string OtpDelivery { get; set; } = "smtp";
@@ -85,6 +107,7 @@ public sealed class IdentityModule : IModule
         services.AddScoped<SessionService>();
         services.AddScoped<MeBuilder>();
         services.AddScoped<StaffAuthService>();
+        services.AddScoped<PlatformOwnerBootstrap>();
         services.AddScoped<StaffInvitationAuth>();
         services.AddScoped<IUserDirectory, UserDirectory>();
         services.AddScoped<DeviceTransferService>();
@@ -245,7 +268,7 @@ internal sealed class SmtpEmailSender(SmtpOptions options) : IEmailSender
 {
     public async Task SendAsync(string to, string subject, string textBody, CancellationToken cancellationToken)
     {
-        using var client = new SmtpClient(options.Host, options.Port) { EnableSsl = false };
+        using var client = options.CreateClient();
         using var message = new MailMessage(new MailAddress(ParseAddress(options.From), ParseName(options.From)), new MailAddress(to))
         {
             Subject = subject,
