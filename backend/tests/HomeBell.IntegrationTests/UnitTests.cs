@@ -92,3 +92,33 @@ public sealed class LanguageRuleTests
         Assert.Throws<ArgumentException>(() => HomeBell.BuildingBlocks.Domain.Localization.Languages.Notification("en", "nope", null));
     }
 }
+
+/// <summary>SMTP client settings for real relays (STARTTLS and login) and for Mailpit (neither).</summary>
+public sealed class SmtpClientTests
+{
+    [Fact]
+    public void Mailpit_defaults_use_no_tls_and_no_login()
+    {
+        using var client = new HomeBell.Modules.Identity.Infrastructure.SmtpOptions().CreateClient();
+        Assert.False(client.EnableSsl);
+        Assert.Null(client.Credentials);
+    }
+
+    [Fact]
+    public void A_relay_with_a_username_gets_starttls_and_the_login()
+    {
+        var options = new HomeBell.Modules.Identity.Infrastructure.SmtpOptions
+        {
+            Host = "smtp.example.test",
+            Port = 587,
+            EnableSsl = true,
+            Username = "relay-user",
+            Password = "not-a-real-secret",
+        };
+        using var client = options.CreateClient();
+        Assert.True(client.EnableSsl);
+        Assert.Equal(587, client.Port);
+        var login = Assert.IsType<System.Net.NetworkCredential>(client.Credentials);
+        Assert.Equal("relay-user", login.UserName);
+    }
+}

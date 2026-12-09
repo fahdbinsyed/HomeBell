@@ -207,8 +207,17 @@ public sealed partial class StaffAuthService(
         await uow.ExecuteAsync(async t =>
         {
             var user = await db.Users.FirstAsync(u => u.Id == reset.UserId, t);
-            var credential = await db.Credentials.FirstAsync(c => c.UserId == user.Id, t);
-            credential.Change(hasher.HashPassword(user, req.NewPassword), now);
+            // An invited platform user has no password yet: the invitation link is a reset link that sets the first one.
+            var credential = await db.Credentials.FirstOrDefaultAsync(c => c.UserId == user.Id, t);
+            if (credential is null)
+            {
+                db.Credentials.Add(new StaffCredential(user.Id, hasher.HashPassword(user, req.NewPassword), now));
+            }
+            else
+            {
+                credential.Change(hasher.HashPassword(user, req.NewPassword), now);
+            }
+
             reset.Use(now);
             user.RecordLogin(now); // clears lockout
             audit.Write(new AuditEntry(AuditAction.AuthPasswordReset, AuditOutcome.Success, "user", user.Id.ToString(), ActorIdOverride: user.Id, ActorDisplayOverride: user.FullName));
