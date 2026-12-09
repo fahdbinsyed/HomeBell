@@ -27,16 +27,16 @@ internal static class GuardianMeEndpoints
         {
             var (user, session) = await LoadAsync(actor, db, ct);
             return await builder.BuildAsync(user, session, ct);
-        }).RequireGuardian();
+        }).RequireGuardian([SessionScope.Full, SessionScope.GuardianLicensePurchase]);
 
-        me.MapPatch("/profile", async (GuardianProfileUpdate b, ICurrentActor actor, IdentityDbContext db, MeBuilder builder, CancellationToken ct) =>
+        me.MapPatch("/profile", async (GuardianProfileUpdate b, ICurrentActor actor, IdentityDbContext db, MeBuilder builder, LanguageSettings languages, CancellationToken ct) =>
         {
-            new Validator()
+            var v = new Validator()
                 .Must(b.FullName is not null || b.Locale is not null, "body", "min_properties", "Nothing to update.")
                 .Must(b.FullName is null || b.FullName.Trim().Length > 0, "fullName", "required", "Name cannot be empty.")
                 .MaxLength("fullName", b.FullName, 120)
-                .MaxLength("locale", b.Locale, 10)
-                .ThrowIfInvalid();
+                .MaxLength("locale", b.Locale, 10);
+            languages.Check(v, "locale", b.Locale).ThrowIfInvalid();
             var (user, session) = await LoadAsync(actor, db, ct, track: true);
             if (b.FullName is { } name)
             {

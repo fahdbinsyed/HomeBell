@@ -51,7 +51,7 @@ export function createBrowserMockEnvironment(
       if (e.key !== key || !e.newValue) return;
       try {
         const next = JSON.parse(e.newValue) as typeof env.db.state;
-        if (next?.version === 1) env.db.state = next;
+        if (next?.version === 2) env.db.state = next;
       } catch {
         /* ignore malformed snapshots */
       }

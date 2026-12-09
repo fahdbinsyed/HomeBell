@@ -45,6 +45,9 @@ Clients must branch on `code` (never on `detail`) and tolerate unknown codes.
 | `OTP_CHALLENGE_NOT_FOUND`           | 404  | Unknown or expired challenge.                                                         |                                          |
 | `OTP_TEMPORARILY_UNAVAILABLE`       | 503  | Verification temporarily unavailable. Generic by design (no budget details).          |                                          |
 | `PHONE_NOT_SUPPORTED`               | 422  | Phone number country/prefix not supported.                                            |                                          |
+| `SIGN_IN_METHOD_DISABLED`           | 409  | This deployment uses another guardian sign-in method.                                 |                                          |
+| `SIGN_IN_CODE_INVALID`              | 422  | Sign-in code or number is wrong, expired, used or revoked.                            |                                          |
+| `SIGN_IN_CODE_NEEDS_SUPPORT`        | 409  | This account cannot be opened with this code; contact support.                        |                                          |
 | `DEVICE_ID_REQUIRED`                | 400  | X-Device-Id header missing.                                                           |                                          |
 | `DEVICE_REVOKED`                    | 401  | This device was signed out (e.g. account moved to another device).                    |                                          |
 | `DEVICE_MISMATCH`                   | 401  | Token is bound to a different device.                                                 |                                          |
@@ -83,6 +86,8 @@ Clients must branch on `code` (never on `detail`) and tolerate unknown codes.
 | `INVITATION_ALREADY_USED`           | 410  | Invitation already redeemed.                                                          |                                          |
 | `INVITATION_REVOKED`                | 410  | Invitation revoked.                                                                   |                                          |
 | `INVITATION_PHONE_MISMATCH`         | 422  | Phone number does not match the invited number.                                       |                                          |
+| `INVITATION_ACCOUNT_EXISTS`         | 409  | Sign in on your own phone first                                                       |                                          |
+| `INVITATION_NOT_APPROVED`           | 409  | The phone has not been approved yet.                                                  |                                          |
 | `NO_AVAILABLE_SEAT`                 | 422  | No available additional-guardian seat; purchase one first.                            |                                          |
 | `SEAT_REASSIGNMENT_LIMIT`           | 422  | Seat reassignment limit reached for this term.                                        |                                          |
 | `INVALID_VALIDITY_WINDOW`           | 422  | Validity mode fields are missing or outside the seat term.                            |                                          |

@@ -3,7 +3,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { unwrap } from '@homebell/api-client';
-import { formatDate, labels } from '@homebell/copy';
+import { formatDate, labels, t } from '@homebell/copy';
 import { AuthLayout, Banner, Button, Field, Input, Logo, Spinner } from '@homebell/ui-web';
 import { meKey, messageFor, useApi } from '@homebell/web-core';
 
@@ -39,32 +39,44 @@ function AcceptInvitation() {
   const p = preview.data;
   return (
     <AuthLayout
-      brand={<Logo product="for Schools" />}
-      title="Join your school on HomeBell"
+      brand={<Logo product={t('school.brand')} />}
+      title={t('school.accept.title')}
       subtitle={
-        p ? `${p.tenantName} invited ${p.email} as ${labels.schoolRole[p.role]}.` : undefined
+        p
+          ? t('school.accept.invited', {
+              school: p.tenantName,
+              email: p.email,
+              role: labels.schoolRole[p.role],
+            })
+          : undefined
       }
     >
       {!token ? (
-        <Banner tone="danger">This link is missing its invitation token.</Banner>
+        <Banner tone="danger">{t('school.accept.noToken')}</Banner>
       ) : preview.isPending ? (
-        <Spinner label="Checking invitation…" />
+        <Spinner label={t('school.accept.checking')} />
       ) : preview.error ? (
         <Banner tone="danger">{messageFor(preview.error)}</Banner>
       ) : (
         <form onSubmit={submit} className="flex flex-col gap-4">
           {accept.error && <Banner tone="danger">{messageFor(accept.error)}</Banner>}
-          <p className="text-xs text-text-muted">Invitation expires {formatDate(p!.expiresAt)}.</p>
+          <p className="text-xs text-text-muted">
+            {t('school.accept.expires', { date: formatDate(p!.expiresAt) })}
+          </p>
           {!p!.accountExists && (
-            <Field label="Your name">
+            <Field label={t('school.accept.yourName')}>
               {(f) => (
                 <Input {...f} value={fullName} onChange={(e) => setFullName(e.target.value)} />
               )}
             </Field>
           )}
           <Field
-            label={p!.accountExists ? 'Your existing password' : 'Choose a password'}
-            hint={p!.accountExists ? undefined : 'At least 12 characters.'}
+            label={
+              p!.accountExists
+                ? t('school.accept.existingPassword')
+                : t('school.accept.choosePassword')
+            }
+            hint={p!.accountExists ? undefined : t('web.password.atLeast12')}
           >
             {(f) => (
               <Input
@@ -82,7 +94,7 @@ function AcceptInvitation() {
             loading={accept.isPending}
             disabled={p!.accountExists ? !password : password.length < 12}
           >
-            Accept invitation
+            {t('school.accept.accept')}
           </Button>
         </form>
       )}

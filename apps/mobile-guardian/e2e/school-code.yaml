@@ -1,0 +1,21 @@
+# Guardian signs in with the number shown at school (mock scenario "School sign-in codes"). Android + iOS.
+appId: com.neuxplus.homebell
+---
+- runFlow: subflows/use-school-codes.yaml
+- tapOn:
+    id: have-code
+- tapOn:
+    id: code-input
+- inputText: '11112222'
+- tapOn:
+    id: code-continue
+- tapOn:
+    id: phone-input
+- inputText: '+15550100005'
+- tapOn:
+    id: check-code
+- assertVisible: 'Greenfield Academy'
+- tapOn:
+    id: confirm-code
+- assertVisible:
+    id: terms-screen

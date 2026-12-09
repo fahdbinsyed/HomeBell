@@ -238,6 +238,7 @@ public sealed class PickupTests(ApiFactory factory)
         Assert.Equal(200, empty.Status);
         Assert.Empty(empty["items"].EnumerateArray());
         Assert.Contains("Grade 1", empty["classLabels"].EnumerateArray().Select(c => c.GetString()));
+        Assert.Equal("en", empty["settings"].GetProperty("language").GetString()); // the board's labels follow the school's default
 
         await RequestAsync(s);
         var feed = await tv.GetAsync("/v1/display/feed");

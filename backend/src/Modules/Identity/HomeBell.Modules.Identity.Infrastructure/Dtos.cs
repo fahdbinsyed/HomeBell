@@ -7,9 +7,13 @@ public sealed record TokenPairDto(string AccessToken, DateTimeOffset AccessToken
 
 public sealed record MeSessionDto(Guid Id, string Kind, string Scope, Guid? DeviceId, Guid? SupportTenantId);
 
-public sealed record TenantMembershipSummaryDto(Guid MembershipId, Guid TenantId, string TenantName, string TenantSlug, string Role, IReadOnlyList<string> Permissions, string TenantState, string OperationalMode, string Timezone);
+public sealed record TenantMembershipSummaryDto(Guid MembershipId, Guid TenantId, string TenantName, string TenantSlug, string Role, IReadOnlyList<string> Permissions, string TenantState, string OperationalMode, string Timezone,
+    IReadOnlyList<string> Languages, string DefaultLanguage);
 
-public sealed record GuardianProfileSummaryDto(Guid GuardianId, Guid TenantId, string TenantName, string Kind, string State, string OperationalMode, DateTimeOffset? ValidUntil);
+public sealed record GuardianProfileSummaryDto(Guid GuardianId, Guid TenantId, string TenantName, string Kind, string State, string OperationalMode, DateTimeOffset? ValidUntil,
+    IReadOnlyList<string> Languages, string DefaultLanguage);
+
+public sealed record StaffLanguageUpdate(string? Locale);
 
 public sealed record MeDto(
     Guid UserId,
@@ -17,6 +21,7 @@ public sealed record MeDto(
     string? Email,
     string? MaskedPhone,
     string Locale,
+    string? PreferredLocale,
     MeSessionDto Session,
     IReadOnlyList<string> PlatformRoles,
     IReadOnlyList<string> PlatformPermissions,

@@ -16,6 +16,7 @@
   "dependencies": {
     "@homebell/client-services": "workspace:*",
     "@homebell/contracts": "workspace:*",
+    "@homebell/copy": "workspace:*",
     "msw": "3.0.7"
   },
   "devDependencies": {

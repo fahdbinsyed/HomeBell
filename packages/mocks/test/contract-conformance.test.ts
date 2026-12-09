@@ -315,6 +315,28 @@ describe('mock API conforms to the OpenAPI contract', () => {
     }
     const settings = await call('GET', `${t}/settings`, { token });
     await call('PUT', `${t}/settings`, { token, body: settings.body });
+    // Languages (ADR-0022): an unknown one is refused; a save without `languages` keeps the list.
+    expect(settings.body.languages).toEqual(['en']);
+    const withAr = await call('PUT', `${t}/settings`, {
+      token,
+      body: { ...settings.body, languages: ['en', 'ar'] },
+    });
+    expect(withAr.body.languages).toEqual(['en', 'ar']);
+    const bad = await call('PUT', `${t}/settings`, {
+      token,
+      body: { ...settings.body, languages: ['en', 'xx'] },
+    });
+    expect(bad.status).toBe(400);
+    const { languages: _drop, ...older } = withAr.body;
+    expect((await call('PUT', `${t}/settings`, { token, body: older })).body.languages).toEqual([
+      'en',
+      'ar',
+    ]);
+    const staffLang = await call('PATCH', '/v1/auth/me/language', {
+      token,
+      body: { locale: 'ta' },
+    });
+    expect(staffLang.body.preferredLocale).toBe('ta');
     const classes = await call('GET', `${t}/classes`, { token });
     const cls = await call('POST', `${t}/classes`, {
       token,
@@ -753,6 +775,11 @@ describe('mock API conforms to the OpenAPI contract', () => {
       body: { conflictToken: cool.body.conflict.conflictToken },
     });
     expect(limited.body.scope).toBe('guardian.license_purchase');
+    const lim = { token: limited.body.accessToken, deviceId: d3 };
+    expect((await call('GET', '/v1/me/profile', lim)).status).toBe(200);
+    const options = await call('GET', '/v1/me/invitation-options', lim);
+    expect(options.status).toBe(200);
+    expect(options.body.schools[0].children.length).toBeGreaterThan(0);
     expect(
       (await call('GET', '/v1/me/children', { token: limited.body.accessToken, deviceId: d3 }))
         .status,
@@ -855,6 +882,297 @@ describe('mock API conforms to the OpenAPI contract', () => {
     });
     expect(done.body.recoveryCodes.length).toBeGreaterThan(0);
   });
+
+  it('school sign-in codes', async () => {
+    const env = createTestEnvironment('school', 'school_codes');
+    const call = client(env);
+    const t = `/v1/t/${DEMO.greenfield}`;
+    const device = { platform: 'android', model: 'Pixel 9', osVersion: '16', appVersion: '1.0.0' };
+    const id = () => crypto.randomUUID();
+    const R = '/v1/auth/sign-in-codes/redeem';
+    const byPhone = (phone: string) =>
+      env.db.state.guardians.find((g) => g.tenantId === DEMO.greenfield && g.phone === phone)!;
+
+    expect((await call('GET', '/v1/auth/guardian-sign-in-options')).body.method).toBe(
+      'school_code',
+    );
+    // OTP is refused everywhere.
+    const d = id();
+    const off = await call('POST', '/v1/auth/otp/send', {
+      deviceId: d,
+      body: { phone: DEMO.phones.primary, purpose: 'login' },
+    });
+    expect(off.body.code).toBe('SIGN_IN_METHOD_DISABLED');
+
+    const login = await call('POST', '/v1/auth/staff/login', {
+      body: { email: 'admin@greenfield.test', password: DEMO.password, audience: 'school' },
+    });
+    const token = login.body.tokens.accessToken;
+    const issue = (guardianId: string, kind: 'desk' | 'link') =>
+      call('POST', `${t}/guardians/${guardianId}/sign-in-codes`, { token, body: { kind } });
+    const redeem = (proof: string, secret: string, phone: string | null, deviceId = id()) =>
+      call('POST', R, { deviceId, body: { proof, secret, phone, device } });
+    const secretOf = (url: string) => url.split('=')[1]!;
+
+    // A new code cancels the older one; previewing never uses it.
+    const casey = byPhone(DEMO.phones.pending);
+    const first = await issue(casey.id, 'desk');
+    const second = await issue(casey.id, 'desk');
+    expect(first.status).toBe(201);
+    const qr1 = secretOf(first.body.url);
+    const qr2 = secretOf(second.body.url);
+    expect((await redeem('qr', qr1, null)).body.code).toBe('SIGN_IN_CODE_INVALID');
+    for (let i = 0; i < 2; i++) {
+      const p = await call('POST', '/v1/auth/sign-in-codes/preview', {
+        deviceId: d,
+        body: { proof: 'qr', secret: qr2 },
+      });
+      expect(p.body).toMatchObject({ purpose: 'sign_in', phoneRequired: false });
+    }
+    // Unknown number and wrong code look the same, and 5 wrong tries end the code.
+    const unknown = await redeem('number', '00000000', '+15550999999');
+    const wrongNo = second.body.number === '00000000' ? '00000001' : '00000000';
+    for (let i = 0; i < 5; i++) {
+      const w = await redeem('number', wrongNo, DEMO.phones.pending);
+      expect(w.body).toMatchObject({ code: unknown.body.code, title: unknown.body.title });
+    }
+    expect((await redeem('qr', qr2, null)).body.code).toBe('SIGN_IN_CODE_INVALID');
+    const third = await issue(casey.id, 'desk');
+    const list = await call('GET', `${t}/guardians/${casey.id}/sign-in-codes`, { token });
+    expect(list.body.items.map((c: any) => c.state).slice(0, 3)).toEqual([
+      'open',
+      'locked',
+      'revoked',
+    ]);
+    expect(JSON.stringify(list.body)).not.toContain(third.body.number);
+    const caseyDevice = id();
+    const ok = await redeem('number', third.body.number, DEMO.phones.pending, caseyDevice);
+    expect(ok.body.outcome).toBe('authenticated');
+    expect(ok.body.activatedProfiles).toHaveLength(1);
+    // Used once, and the QR of the same code is gone too.
+    expect((await redeem('qr', secretOf(third.body.url), null)).status).toBe(422);
+    // Link code: needs the right number; revoked by staff.
+    const link = await issue(casey.id, 'link');
+    expect((await redeem('code', link.body.code, DEMO.phones.spouse)).status).toBe(422);
+    const revoke = `${t}/guardians/${casey.id}/sign-in-codes/${link.body.signInCode.id}/revoke`;
+    expect((await call('POST', revoke, { token })).body.state).toBe('revoked');
+    expect((await call('POST', revoke, { token })).status).toBe(409);
+    expect((await redeem('code', link.body.code, DEMO.phones.pending)).status).toBe(422);
+    expect((await issue(byPhone(DEMO.phones.blocked).id, 'desk')).body.code).toBe(
+      'GUARDIAN_BLOCKED',
+    );
+    const expiring = await issue(casey.id, 'desk');
+    env.db.state.signInCodes![0]!.expiresAt = env.db.addMinutes(-1);
+    expect((await redeem('qr', secretOf(expiring.body.url), null)).status).toBe(422);
+
+    // One school's code never opens an account that another school also uses.
+    const jordan = byPhone(DEMO.phones.primary);
+    const jc = await issue(jordan.id, 'link');
+    expect((await redeem('code', jc.body.code, DEMO.phones.primary)).body.code).toBe(
+      'SIGN_IN_CODE_NEEDS_SUPPORT',
+    );
+    // A forwarded code cannot be added to somebody else's account.
+    const caseyAuth = { token: ok.body.tokens.accessToken, deviceId: caseyDevice };
+    const add = (secret: string) =>
+      call('POST', '/v1/me/sign-in-codes/redeem', {
+        ...caseyAuth,
+        body: { proof: 'code', secret },
+      });
+    expect((await add(jc.body.code)).body.code).toBe('SIGN_IN_CODE_INVALID');
+    const own = await issue(casey.id, 'link');
+    expect((await add(own.body.code)).status).toBe(200);
+
+    // The old phone starts a move; the new one gets the normal conflict and transfers.
+    const move = await call('POST', '/v1/me/device-move-codes', caseyAuth);
+    expect(move.status).toBe(201);
+    const newPhone = id();
+    const moved = await redeem('qr', secretOf(move.body.url), null, newPhone);
+    expect(moved.body.outcome).toBe('device_conflict');
+    const transferred = await call('POST', '/v1/auth/device-transfer', {
+      deviceId: newPhone,
+      idem: true,
+      body: { conflictToken: moved.body.conflict.conflictToken },
+    });
+    expect(transferred.status).toBe(200);
+    const again = await call('POST', '/v1/me/device-move-codes', {
+      token: transferred.body.tokens.accessToken,
+      deviceId: newPhone,
+    });
+    expect(again.body.code).toBe('DEVICE_TRANSFER_COOLDOWN');
+
+    const batch = await call('POST', `${t}/sign-in-codes/batch`, {
+      token,
+      body: { guardianIds: [casey.id, byPhone(DEMO.phones.blocked).id, id()] },
+    });
+    expect(batch.body.items).toHaveLength(1);
+    expect(batch.body.skipped).toHaveLength(2);
+    // Secrets never reach the audit log.
+    const audit = JSON.stringify(env.db.state.audit);
+    for (const secret of [third.body.number, jc.body.code, qr2, secretOf(move.body.url)])
+      expect(audit).not.toContain(secret);
+
+    // Additional guardians: claim, wait, approve.
+    const owner = { token: transferred.body.tokens.accessToken, deviceId: newPhone };
+    await call('POST', '/v1/me/terms-acceptance', {
+      ...owner,
+      body: { termsVersion: transferred.body.me.currentTermsVersion },
+    });
+    await call('POST', `${t}/license-seats/grants`, {
+      token,
+      idem: true,
+      body: { primaryGuardianId: casey.id, count: 3, note: 'Test' },
+    });
+    const kids = await call('GET', '/v1/me/children', owner);
+    const invite = async (phone: string) => {
+      const seats = await call('GET', '/v1/me/license-seats', owner);
+      return call('POST', '/v1/me/guardian-invitations', {
+        ...owner,
+        idem: true,
+        body: {
+          tenantId: DEMO.greenfield,
+          seatId: seats.body.items.find((s: any) => s.state === 'available').id,
+          fullName: 'Grand Parent',
+          phone,
+          relationship: 'grandparent',
+          studentIds: [kids.body.items[0].studentId],
+          validity: { mode: 'permanent' },
+        },
+      });
+    };
+    const claim = (inv: any, phone: string, deviceId: string) =>
+      call('POST', `/v1/invitations/${inv.body.guardian.invitation.id}/claim`, {
+        deviceId,
+        body: { code: inv.body.code, phone, device },
+      });
+    const decide = (guardianId: string, claimId: string, decision: string) =>
+      call('POST', `/v1/me/guardians/${guardianId}/phone-approval`, {
+        ...owner,
+        body: { claimId, decision },
+      });
+    const claimIdOf = (guardianId: string) =>
+      env.db.state.invitations.find((i) => i.guardianId === guardianId)!.claim!.claimId;
+
+    const granPhone = id();
+    const gran = await invite('+15550100050');
+    const granId = gran.body.guardian.guardianId;
+    const granInvitation = gran.body.guardian.invitation.id;
+    for (const [m, path, b] of [
+      [
+        'POST',
+        `/v1/invitations/${granInvitation}/otp`,
+        { code: gran.body.code, phone: '+15550100050' },
+      ],
+      ['POST', `/v1/auth/otp/resend`, { challengeId: id() }],
+    ] as const)
+      expect((await call(m, path, { deviceId: granPhone, body: b })).body.code).toBe(
+        'SIGN_IN_METHOD_DISABLED',
+      );
+    expect((await claim(gran, '+15550100051', granPhone)).body.code).toBe(
+      'INVITATION_PHONE_MISMATCH',
+    );
+    const claimed = await claim(gran, '+15550100050', granPhone);
+    expect(claimed.status).toBe(202);
+    const tokenBody = { claimToken: claimed.body.claimToken };
+    const status = (deviceId: string) =>
+      call('POST', '/v1/invitations/claims/status', { deviceId, body: tokenBody });
+    const complete = () =>
+      call('POST', '/v1/invitations/claims/complete', { deviceId: granPhone, body: tokenBody });
+    expect((await status(granPhone)).body.state).toBe('awaiting_approval');
+    expect((await status(id())).status).toBe(410); // bound to the install
+    expect((await complete()).body.code).toBe('INVITATION_NOT_APPROVED');
+    const mine = await call('GET', '/v1/me/guardians', owner);
+    const view = mine.body.items.find((g: any) => g.guardianId === granId);
+    expect(view.invitation).toMatchObject({
+      state: 'awaiting_approval',
+      claim: { model: 'Pixel 9' },
+    });
+    expect((await decide(granId, id(), 'approve')).status).toBe(409); // another phone's claim
+    expect((await decide(granId, view.invitation.claim.claimId, 'approve')).body.state).toBe(
+      'active',
+    );
+    expect((await status(granPhone)).body.state).toBe('approved');
+    // Another school adds the number between approval and sign-in: the claim no longer opens it.
+    const granProfile = env.db.state.guardians.find((g) => g.id === granId)!;
+    const elsewhere = { ...granProfile, id: id(), tenantId: DEMO.riverside };
+    env.db.state.guardians.push({ ...elsewhere, kind: 'primary', state: 'pending_activation' });
+    expect((await complete()).body.code).toBe('INVITATION_ACCOUNT_EXISTS');
+    env.db.state.guardians = env.db.state.guardians.filter((g) => g.id !== elsewhere.id);
+    const granIn = await complete();
+    expect(granIn.body.outcome).toBe('authenticated');
+    // Added later by another school: hidden until that school's own code is used.
+    env.db.state.guardians.push({ ...elsewhere, kind: 'primary', state: 'pending_activation' });
+    const granAuth = { token: granIn.body.tokens.accessToken, deviceId: granPhone };
+    const granMe = await call('GET', '/v1/me/profile', granAuth);
+    expect(granMe.body.guardianProfiles).toHaveLength(1);
+    const granKids = await call('GET', '/v1/me/children', granAuth);
+    expect(granKids.body.tenants).toHaveLength(1);
+    const welcome = `${t}/guardians/${casey.id}/send-welcome`;
+    expect((await call('POST', welcome, { token })).status).toBe(409);
+    expect((await complete()).body.code).toBe('INVITATION_ALREADY_USED');
+
+    // The school can approve; a refused phone never gets in.
+    const refusedPhone = id();
+    const refused = await invite('+15550100052');
+    const refusedClaim = await claim(refused, '+15550100052', refusedPhone);
+    const refusedId = refused.body.guardian.guardianId;
+    const listed = await call('GET', `${t}/guardians/${refusedId}/sign-in-codes`, { token });
+    expect(listed.body.claim.claimId).toBe(claimIdOf(refusedId));
+    expect((await issue(refusedId, 'desk')).status).toBe(409);
+    expect(
+      (
+        await call('POST', `${t}/guardians/${refusedId}/phone-approval`, {
+          token,
+          body: { claimId: claimIdOf(refusedId), decision: 'refuse' },
+        })
+      ).status,
+    ).toBe(204);
+    expect(
+      (
+        await call('POST', '/v1/invitations/claims/complete', {
+          deviceId: refusedPhone,
+          body: { claimToken: refusedClaim.body.claimToken },
+        })
+      ).status,
+    ).toBe(410);
+
+    // An invitation never opens an existing account; its owner claims it from inside.
+    const drew = byPhone(DEMO.phones.conflictInCooldown);
+    const drewInv = {
+      ...env.db.state.invitations[0]!,
+      id: id(),
+      guardianId: id(),
+      phone: drew.phone,
+      code: 'ABCDE12345',
+      state: 'pending' as const,
+      expiresAt: env.db.addDays(1),
+      claim: undefined,
+      wrongPhones: 0,
+    };
+    env.db.state.invitations.push(drewInv);
+    env.db.state.guardians.push({
+      ...drew,
+      id: drewInv.guardianId,
+      tenantId: DEMO.riverside,
+      kind: 'additional',
+      state: 'pending_activation',
+    });
+    const taken = await call('POST', `/v1/invitations/${drewInv.id}/claim`, {
+      deviceId: id(),
+      body: { code: drewInv.code, phone: drew.phone, device },
+    });
+    expect(taken.body.code).toBe('INVITATION_ACCOUNT_EXISTS');
+    const inside = (a: { token: string; deviceId: string }) =>
+      call('POST', '/v1/me/invitation-claims', { ...a, body: { code: drewInv.code } });
+    expect((await inside(owner)).body.code).toBe('INVITATION_NOT_FOUND'); // not Casey's
+    env.db.state.guardians.find((g) => g.id === drewInv.guardianId)!.userId = casey.userId;
+    expect((await inside(owner)).status).toBe(202);
+
+    // With OTP as the method, school codes are refused.
+    env.setScenario('quiet_queue');
+    expect((await redeem('qr', 'qr_demo_school_code', null)).body.code).toBe(
+      'SIGN_IN_METHOD_DISABLED',
+    );
+  }, 60_000);
 
   it('display session', async () => {
     const env = createTestEnvironment('display', 'quiet_queue');

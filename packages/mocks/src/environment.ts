@@ -14,6 +14,7 @@ import { authHandlers } from './http/auth';
 import { createContext, ProblemError, problemResponse, type MockContext } from './http/context';
 import { displayHandlers } from './http/display';
 import { guardianHandlers } from './http/guardian';
+import { signInCodeHandlers } from './http/sign-in-codes';
 import { platformHandlers } from './http/platform';
 import { schoolHandlers } from './http/school';
 import {
@@ -83,6 +84,7 @@ export function buildHandlers(ctx: MockContext): RequestHandler[] {
     ...authHandlers(ctx),
     ...platformHandlers(ctx),
     ...schoolHandlers(ctx),
+    ...signInCodeHandlers(ctx),
     ...guardianHandlers(ctx),
     ...displayHandlers(ctx),
   ] as RequestHandler[];
@@ -123,7 +125,7 @@ export function createMockEnvironment(opts: MockEnvironmentOptions): MockEnviron
           try {
             const raw = opts.store!.get(`${prefix}.db`);
             const parsed = raw ? (JSON.parse(raw) as MockState) : null;
-            return parsed?.version === 1 ? parsed : null;
+            return parsed?.version === 2 ? parsed : null;
           } catch {
             return null;
           }
@@ -190,7 +192,7 @@ export function createMockEnvironment(opts: MockEnvironmentOptions): MockEnviron
           platformRoles: ['platform.support_analyst'],
           platformStatus: 'active',
           mfaEnabled: true,
-          locale: 'en',
+          locale: null,
           termsVersion: null,
           lastLoginAt: null,
         };

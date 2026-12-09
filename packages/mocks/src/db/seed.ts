@@ -40,6 +40,8 @@ export const DEMO = {
   password: 'demo1234',
   mfaCode: '000000',
   otpCode: '000000',
+  signInQr: 'qr_demo_school_code',
+  signInNumber: '11112222',
   greenfield: IDS.tenant(1),
   riverside: IDS.tenant(2),
   hillcrest: IDS.tenant(3),
@@ -413,7 +415,7 @@ export function createSeed(): MockState {
       platformRoles: [],
       platformStatus: 'active',
       mfaEnabled: false,
-      locale: 'en',
+      locale: null,
       termsVersion: null,
       lastLoginAt: null,
       ...u,
@@ -1272,7 +1274,7 @@ export function createSeed(): MockState {
   ];
 
   return {
-    version: 1,
+    version: 2,
     tenants,
     lifecycleHistory,
     subscriptions,

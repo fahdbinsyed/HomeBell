@@ -8,6 +8,7 @@ using HomeBell.BuildingBlocks.Infrastructure.Logging;
 using HomeBell.BuildingBlocks.Infrastructure.Persistence;
 using HomeBell.BuildingBlocks.Infrastructure.Security;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.RateLimiting;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -27,6 +28,21 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy("auth", http => RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = perMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    // School codes (ADR-0021): per phone and IP, plus a cap per IP so a made-up device id does not help. A school's
+    // guardians share one IP, so the cap is high.
+    var codePer10 = config.GetValue("RateLimits:SignInCodePer10Minutes", 10);
+    var codeIpPer10 = config.GetValue("RateLimits:SignInCodePerIpPer10Minutes", 300);
+    var claimPerMinute = config.GetValue("RateLimits:ClaimStatusPerMinute", 6);
+    static string Ip(HttpContext http) => http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+    static string IpAndDevice(HttpContext http) => $"{Ip(http)}|{(Guid.TryParse(http.Request.Headers["X-Device-Id"].ToString(), out var d) ? d : Guid.Empty)}";
+    o.AddPolicy("sign-in-code", http => RateLimitPartition.GetFixedWindowLimiter(IpAndDevice(http),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = codePer10, Window = TimeSpan.FromMinutes(10), QueueLimit = 0 }));
+    o.AddPolicy("claim-status", http => RateLimitPartition.GetFixedWindowLimiter(IpAndDevice(http),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = claimPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http =>
+        http.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName is "sign-in-code" or "claim-status"
+            ? RateLimitPartition.GetFixedWindowLimiter(Ip(http), _ => new FixedWindowRateLimiterOptions { PermitLimit = codeIpPer10, Window = TimeSpan.FromMinutes(10), QueueLimit = 0 })
+            : RateLimitPartition.GetNoLimiter(string.Empty));
     o.OnRejected = (ctx, ct) => new ValueTask(ProblemWriter.WriteAsync(ctx.HttpContext, ErrorCodes.RateLimited,
         meta: new Dictionary<string, object?> { ["retryAfterSeconds"] = 60 }));
 });

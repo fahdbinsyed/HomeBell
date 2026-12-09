@@ -1,7 +1,7 @@
 'use client';
 import { useQuery } from '@tanstack/react-query';
 import { unwrap } from '@homebell/api-client';
-import { formatDate, formatNumber, labels } from '@homebell/copy';
+import { formatDate, formatNumber, labels, t } from '@homebell/copy';
 import {
   Banner,
   Card,
@@ -29,46 +29,52 @@ export default function SubscriptionPage() {
   return (
     <>
       <PageHeader
-        title="Subscription"
-        description="Your HomeBell plan and limits. To change plans or renew, contact HomeBell — billing is handled outside this dashboard."
+        title={t('school.subscription.title')}
+        description={t('school.subscription.description')}
         badge={<StateBadge group="tenant" value={s.state} label={labels.tenantState[s.state]} />}
       />
       {s.daysUntilExpiry != null && s.daysUntilExpiry <= 14 && s.daysUntilExpiry >= 0 && (
         <div className="mb-4">
           <Banner
             tone="warning"
-            title={`Access ends in ${s.daysUntilExpiry} day${s.daysUntilExpiry === 1 ? '' : 's'}`}
+            title={t('school.subscription.endsIn', { count: s.daysUntilExpiry })}
           >
-            Contact HomeBell to renew so dismissal isn't interrupted.
+            {t('school.subscription.renew')}
           </Banner>
         </div>
       )}
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="Plan">
+        <Card title={t('school.subscription.plan')}>
           <KeyValue
             items={[
-              { label: 'Plan', value: s.planName ?? 'Not assigned' },
               {
-                label: 'Status',
+                label: t('school.subscription.plan'),
+                value: s.planName ?? t('school.subscription.notAssigned'),
+              },
+              {
+                label: t('school.subscription.status'),
                 value: `${labels.tenantState[s.state]} · ${labels.operationalMode[s.operationalMode]}`,
               },
               {
-                label: 'Access ends',
-                value: s.expiresAt ? formatDate(s.expiresAt) : 'No end date',
+                label: t('school.subscription.accessEnds'),
+                value: s.expiresAt ? formatDate(s.expiresAt) : t('school.subscription.noEnd'),
               },
               {
-                label: 'School term',
-                value: `${formatDate(s.termStartDate)} – ${formatDate(s.termEndDate)}`,
+                label: t('school.subscription.term'),
+                value: t('school.subscription.range', {
+                  from: formatDate(s.termStartDate),
+                  to: formatDate(s.termEndDate),
+                }),
               },
             ]}
           />
         </Card>
-        <Card title="Limits & usage">
+        <Card title={t('school.subscription.limits')}>
           <ul className="flex flex-col gap-2 text-sm">
             {s.limits.map((l) => (
               <li key={l.key} className="flex justify-between gap-2">
                 <span className="text-text-muted">{labels.limit[l.key]}</span>
-                <span className="tabular-nums">
+                <span className="tabular-nums" dir="ltr">
                   {l.used !== null && l.used !== undefined ? `${l.used} / ` : ''}
                   {formatNumber(l.value)}
                 </span>
@@ -76,7 +82,7 @@ export default function SubscriptionPage() {
             ))}
           </ul>
         </Card>
-        <Card title="Included features" className="lg:col-span-2">
+        <Card title={t('school.subscription.features')} className="lg:col-span-2">
           <ul className="grid gap-2 text-sm sm:grid-cols-2">
             {entitlements?.features
               .filter(

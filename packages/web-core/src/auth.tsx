@@ -5,6 +5,7 @@ import { ApiError, unwrap } from '@homebell/api-client';
 import type { Me, StaffLoginResult } from '@homebell/contracts';
 import { Spinner } from '@homebell/ui-web';
 import { useApi } from './api';
+import { t } from '@homebell/copy';
 
 export const meKey = ['auth', 'me'] as const;
 
@@ -98,7 +99,7 @@ export function RequireAuth({
   if (me.isPending) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <Spinner label="Loading…" />
+        <Spinner label={t('web.common.loading')} />
       </div>
     );
   }

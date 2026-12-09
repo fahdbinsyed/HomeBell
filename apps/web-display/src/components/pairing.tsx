@@ -5,7 +5,8 @@ import { unwrap } from '@homebell/api-client';
 import type { PairingSession } from '@homebell/contracts';
 import { DEMO } from '@homebell/mocks';
 import { Logo } from '@homebell/ui-web';
-import { messageFor, useApi } from '@homebell/web-core';
+import { messageFor, useApi, useLanguage } from '@homebell/web-core';
+import { pickLanguage, setLanguage, t } from '@homebell/copy';
 
 const SCHOOL_APP = process.env.NEXT_PUBLIC_SCHOOL_APP_URL ?? 'http://localhost:3000';
 
@@ -16,6 +17,9 @@ export function Pairing({ onPaired }: { onPaired: (token: string) => void }) {
   const [qr, setQr] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [generation, setGeneration] = useState(0);
+  // Not paired yet, so no school: the browser's language when HomeBell offers it.
+  useLanguage();
+  useEffect(() => setLanguage(pickLanguage([...navigator.languages])), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -73,21 +77,31 @@ export function Pairing({ onPaired }: { onPaired: (token: string) => void }) {
         <Logo product="Display" />
       </div>
       <div>
-        <h1 className="text-4xl font-semibold">Pair this screen</h1>
+        <h1 className="text-4xl font-semibold">{t('display.pairTitle')}</h1>
         <p className="mt-3 text-xl text-text-muted">
-          In the HomeBell school dashboard, open{' '}
-          <strong className="text-text">Display screens → Pair a screen</strong> and enter this
-          code.
+          {/* The bold place name sits where the language puts {where}. */}
+          {t('display.pairHow')
+            .split('{where}')
+            .flatMap((part, i) =>
+              i === 0
+                ? [part]
+                : [
+                    <strong key="where" className="text-text">
+                      {t('display.pairWhere')}
+                    </strong>,
+                    part,
+                  ],
+            )}
         </p>
       </div>
       {error ? (
         <p role="alert" className="text-2xl text-danger-fg">
-          {error} — retrying…
+          {t('display.retrying', { error })}
         </p>
       ) : (
         <div className="flex flex-wrap items-center justify-center gap-12">
           <p
-            aria-label={`Pairing code ${code.split('').join(' ')}`}
+            aria-label={t('display.pairingCode', { code: code.split('').join(' ') })}
             className="font-mono text-7xl font-bold tracking-[0.25em] text-text"
           >
             {code.slice(0, 4)}
@@ -97,13 +111,13 @@ export function Pairing({ onPaired }: { onPaired: (token: string) => void }) {
           {qr && (
             <img
               src={qr}
-              alt="QR code with the pairing code"
+              alt={t('display.pairingQr')}
               className="size-56 rounded-xl bg-white p-2"
             />
           )}
         </div>
       )}
-      <p className="text-lg text-text-muted">The code refreshes every 10 minutes.</p>
+      <p className="text-lg text-text-muted">{t('display.refreshes')}</p>
       {mock && (
         <div className="rounded-xl border border-warning-border bg-warning-bg p-4 text-base text-warning-fg">
           <p className="mb-2">

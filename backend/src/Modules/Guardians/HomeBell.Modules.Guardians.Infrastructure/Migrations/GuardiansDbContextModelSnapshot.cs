@@ -243,6 +243,57 @@ namespace HomeBell.Modules.Guardians.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("ClaimAppVersion")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("claim_app_version");
+
+                    b.Property<DateTimeOffset?>("ClaimCompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("claim_completed_at");
+
+                    b.Property<string>("ClaimFullName")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("claim_full_name");
+
+                    b.Property<Guid?>("ClaimId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("claim_id");
+
+                    b.Property<Guid?>("ClaimInstallId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("claim_install_id");
+
+                    b.Property<string>("ClaimModel")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("claim_model");
+
+                    b.Property<string>("ClaimOsVersion")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("claim_os_version");
+
+                    b.Property<string>("ClaimPlatform")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("claim_platform");
+
+                    b.Property<string>("ClaimTermsVersion")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("claim_terms_version");
+
+                    b.Property<string>("ClaimTokenHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("claim_token_hash");
+
+                    b.Property<DateTimeOffset?>("ClaimedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("claimed_at");
+
                     b.Property<string>("CodeHash")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -297,8 +348,8 @@ namespace HomeBell.Modules.Guardians.Infrastructure.Migrations
 
                     b.Property<string>("State")
                         .IsRequired()
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
                         .HasColumnName("state");
 
                     b.PrimitiveCollection<Guid[]>("StudentIds")
@@ -310,8 +361,17 @@ namespace HomeBell.Modules.Guardians.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
 
+                    b.Property<int>("WrongPhones")
+                        .HasColumnType("integer")
+                        .HasColumnName("wrong_phones");
+
                     b.HasKey("Id")
                         .HasName("pk_guardian_invitation");
+
+                    b.HasIndex("ClaimTokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_guardian_invitation_claim_token_hash")
+                        .HasFilter("claim_token_hash IS NOT NULL");
 
                     b.HasIndex("CodeHash")
                         .IsUnique()
@@ -321,6 +381,106 @@ namespace HomeBell.Modules.Guardians.Infrastructure.Migrations
                         .HasDatabaseName("ix_guardian_invitation_tenant_id_guardian_id");
 
                     b.ToTable("guardian_invitation", "guardians");
+                });
+
+            modelBuilder.Entity("HomeBell.Modules.Guardians.Domain.GuardianSignInCode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CodeHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("code_hash");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("CreatedByName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("created_by_name");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<Guid>("GuardianId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("guardian_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("NumberHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("number_hash");
+
+                    b.Property<string>("QrHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("qr_hash");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("state");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<int>("Tries")
+                        .HasColumnType("integer")
+                        .HasColumnName("tries");
+
+                    b.Property<DateTimeOffset?>("UsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("used_at");
+
+                    b.Property<string>("UsedOnModel")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("used_on_model");
+
+                    b.HasKey("Id")
+                        .HasName("pk_guardian_sign_in_code");
+
+                    b.HasIndex("CodeHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_guardian_sign_in_code_code_hash")
+                        .HasFilter("code_hash IS NOT NULL");
+
+                    b.HasIndex("ExpiresAt")
+                        .HasDatabaseName("ix_guardian_sign_in_code_expires_at");
+
+                    b.HasIndex("QrHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_guardian_sign_in_code_qr_hash")
+                        .HasFilter("qr_hash IS NOT NULL");
+
+                    b.HasIndex("TenantId", "GuardianId")
+                        .HasDatabaseName("ix_guardian_sign_in_code_tenant_id_guardian_id");
+
+                    b.HasIndex(new[] { "GuardianId" }, "ux_sign_in_code_one_open")
+                        .IsUnique()
+                        .HasDatabaseName("ix_guardian_sign_in_code_guardian_id")
+                        .HasFilter("state = 'open'");
+
+                    b.ToTable("guardian_sign_in_code", "guardians");
                 });
 
             modelBuilder.Entity("HomeBell.Modules.Guardians.Domain.GuardianStudentLink", b =>

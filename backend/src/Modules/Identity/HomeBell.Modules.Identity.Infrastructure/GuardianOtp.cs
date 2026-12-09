@@ -1,11 +1,9 @@
-using System.Text.Json;
 using HomeBell.BuildingBlocks.Application;
 using HomeBell.BuildingBlocks.Domain.Contract;
 using HomeBell.Modules.Guardians.Contracts;
 using HomeBell.Modules.Identity.Application;
 using HomeBell.Modules.Identity.Contracts;
 using HomeBell.Modules.Identity.Domain;
-using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
 
@@ -20,10 +18,9 @@ public sealed partial class GuardianOtpService(
     IdentityCrypto crypto,
     OtpOptions options,
     IOtpSender sender,
-    SessionService sessions,
-    MeBuilder me,
+    GuardianSignInService signIn,
+    GuardianSignInSettings signInSettings,
     IGuardianProfileDirectory guardians,
-    IDataProtectionProvider protection,
     IAuditWriter audit,
     ICurrentActor actor,
     IUnitOfWork uow,
@@ -39,6 +36,7 @@ public sealed partial class GuardianOtpService(
 
     public async Task<OtpChallengeDto> SendAsync(OtpSendRequest req, Guid? deviceInstallId, CancellationToken ct)
     {
+        signInSettings.Require(GuardianSignInMethod.Otp);
         new Validator()
             .Required("phone", req.Phone).Pattern("phone", req.Phone, Phone.E164(), "phone must be E.164, e.g. +15551234567.")
             .Required("purpose", req.Purpose).OneOf("purpose", req.Purpose, SendablePurposes)
@@ -78,6 +76,7 @@ public sealed partial class GuardianOtpService(
 
     public async Task<OtpChallengeDto> ResendAsync(OtpResendRequest req, Guid? deviceInstallId, CancellationToken ct)
     {
+        signInSettings.Require(GuardianSignInMethod.Otp);
         new Validator().Required("challengeId", req.ChallengeId).ThrowIfInvalid();
         var now = clock.UtcNow;
         var challenge = await db.OtpChallenges.FirstOrDefaultAsync(c => c.Id == req.ChallengeId, ct);
@@ -99,6 +98,7 @@ public sealed partial class GuardianOtpService(
 
     public async Task<object> VerifyAsync(OtpVerifyRequest req, Guid deviceInstallId, CancellationToken ct)
     {
+        signInSettings.Require(GuardianSignInMethod.Otp);
         var device = ValidateVerify(req.ChallengeId, "code", req.Code, req.Device);
         var challenge = await CheckCodeAsync(req.ChallengeId!.Value, req.Code!, login: true, ct);
         var now = clock.UtcNow;
@@ -128,7 +128,7 @@ public sealed partial class GuardianOtpService(
                 return new OtpVerifyNoAccount();
             }
 
-            return await SignInAsync(user, deviceInstallId, device, profiles, activated, now, t);
+            return await signIn.SignInAsync(user, deviceInstallId, device, profiles, activated, now, t);
         }, ct);
     }
 
@@ -138,6 +138,7 @@ public sealed partial class GuardianOtpService(
     /// </summary>
     public async Task<object> RedeemInvitationAsync(Guid invitationId, InvitationRedeemRequest req, Guid deviceInstallId, IGuardianInvitations invitations, TermsOptions terms, CancellationToken ct)
     {
+        signInSettings.Require(GuardianSignInMethod.Otp);
         var device = ValidateVerify(req.ChallengeId, "otpCode", req.OtpCode, req.Device);
         new Validator().MaxLength("fullName", req.FullName, 120).ThrowIfInvalid();
         var invitation = await invitations.GetAsync(invitationId, ct) ?? throw Problem.NotFound();
@@ -171,7 +172,7 @@ public sealed partial class GuardianOtpService(
             }
 
             var profiles = await guardians.ForUserAsync(user.Id, t);
-            return await SignInAsync(user, deviceInstallId, device, profiles, profiles.Where(p => p.GuardianId == invitation.GuardianId).ToList(), now, t);
+            return await signIn.SignInAsync(user, deviceInstallId, device, profiles, profiles.Where(p => p.GuardianId == invitation.GuardianId).ToList(), now, t);
         }, ct);
     }
 
@@ -181,7 +182,7 @@ public sealed partial class GuardianOtpService(
         {
             case InvitationState.Pending:
                 return;
-            case InvitationState.Redeemed:
+            case InvitationState.Redeemed or InvitationState.AwaitingApproval:
                 throw Problem.Of(ErrorCodes.InvitationAlreadyUsed);
             case InvitationState.Revoked:
                 throw Problem.Of(ErrorCodes.InvitationRevoked);
@@ -197,13 +198,8 @@ public sealed partial class GuardianOtpService(
             .Required(codeField, code).Pattern(codeField, code, SixDigitsRegex(), $"{codeField} must be 6 digits.")
             .Required("device", device)
             .ThrowIfInvalid();
-        new Validator()
-            .Required("device.platform", device!.Platform).OneOf("device.platform", device.Platform, DevicePlatform.All)
-            .Required("device.model", device.Model).MaxLength("device.model", device.Model, 100)
-            .Required("device.osVersion", device.OsVersion).MaxLength("device.osVersion", device.OsVersion, 50)
-            .Required("device.appVersion", device.AppVersion).MaxLength("device.appVersion", device.AppVersion, 50)
-            .ThrowIfInvalid();
-        return device;
+        GuardianSignInService.ValidateDevice(device!);
+        return device!;
     }
 
     /// <summary>Checks the code against the challenge (attempt counting and phone lock shared by every OTP flow).</summary>
@@ -256,52 +252,6 @@ public sealed partial class GuardianOtpService(
         return challenge;
     }
 
-    /// <summary>After a verified OTP: register the device (or report device_conflict) and issue a full guardian session.</summary>
-    private async Task<object> SignInAsync(UserAccount user, Guid deviceInstallId, DeviceInfoDto device, IReadOnlyList<GuardianProfileInfo> profiles,
-        IReadOnlyList<GuardianProfileInfo> activated, DateTimeOffset now, CancellationToken t)
-    {
-            // One active device per account (ADR-0010): another active install → device_conflict.
-            var active = await db.Devices.FirstOrDefaultAsync(d => d.UserId == user.Id && d.State == DeviceState.Active, t);
-            if (active is not null && active.InstallId != deviceInstallId)
-            {
-                await db.SaveChangesAsync(t);
-                return new OtpVerifyDeviceConflict(await ConflictAsync(user, active, deviceInstallId, device, profiles, now, t));
-            }
-
-            if (active is null)
-            {
-                active = new DeviceRegistration(Guid.CreateVersion7(), user.Id, deviceInstallId, device.Platform!, device.Model!, device.OsVersion!, device.AppVersion!, now);
-                db.Devices.Add(active);
-                audit.Write(new AuditEntry(AuditAction.DeviceRegistered, AuditOutcome.Success, "device", active.Id.ToString(),
-                    Data: new Dictionary<string, object?> { ["platform"] = device.Platform, ["model"] = device.Model }, ActorIdOverride: user.Id, ActorDisplayOverride: user.FullName));
-            }
-            else
-            {
-                active.Seen(now, device.AppVersion!, device.OsVersion!);
-            }
-
-            user.RecordLogin(now);
-            audit.Write(new AuditEntry(AuditAction.AuthLogin, AuditOutcome.Success, "user", user.Id.ToString(),
-                Data: new Dictionary<string, object?> { ["kind"] = SessionKind.Guardian, ["activatedProfiles"] = activated.Count }, ActorIdOverride: user.Id, ActorDisplayOverride: user.FullName));
-            var (session, tokens) = await sessions.IssueAsync(user, SessionKind.Guardian, SessionScope.Full, deviceInstallId, t);
-            return new OtpVerifyAuthenticated(tokens, await me.BuildAsync(user, session, t), await me.SummariesAsync(activated, t));
-    }
-
-    private async Task<DeviceConflictDto> ConflictAsync(UserAccount user, DeviceRegistration active, Guid newInstall, DeviceInfoDto device, IReadOnlyList<GuardianProfileInfo> profiles, DateTimeOffset now, CancellationToken ct)
-    {
-        var expires = now.AddMinutes(5);
-        var payload = JsonSerializer.Serialize(new DeviceConflictToken(user.Id, newInstall, device.Platform!, device.Model!, device.OsVersion!, device.AppVersion!, IdentityCrypto.NewToken()));
-        var token = protection.CreateProtector(DeviceConflictToken.Purpose).ToTimeLimitedDataProtector().Protect(payload, expires);
-        var (cooldownEndsAt, open) = await DeviceTransferService.CooldownStateAsync(db, user.Id, now, ct);
-        var canPurchase = profiles.Any(p => p.Kind == GuardianKind.Primary && p.State == GuardianState.Active);
-        return new DeviceConflictDto(
-            token,
-            expires,
-            new DeviceSummaryDto(active.Id, active.Platform, active.Model, active.State, active.ActivatedAt, active.LastSeenAt),
-            new DeviceConflictTransferDto(cooldownEndsAt is null || open is not null, cooldownEndsAt, open is not null),
-            new DeviceConflictPurchaseDto(canPurchase));
-    }
-
     private async Task<OtpSendStats> StatsAsync(string phoneHash, Guid? deviceInstallId, DateTimeOffset now, CancellationToken ct)
     {
         var since24 = now.AddHours(-24);
@@ -335,7 +285,7 @@ public sealed partial class GuardianOtpService(
     private OtpChallengeDto ToDto(OtpChallenge c, int remaining) =>
         new(c.Id, c.Purpose, OtpChannel.Sms, Phone.Mask(c.Phone), 6, c.ExpiresAt, c.LastSentAt.AddSeconds(options.ResendSpacingSeconds), remaining);
 
-    [System.Text.RegularExpressions.GeneratedRegex(@"^\d{6}$")]
+    [System.Text.RegularExpressions.GeneratedRegex(@"^[0-9]{6}$")]
     private static partial System.Text.RegularExpressions.Regex SixDigitsRegex();
 
 }

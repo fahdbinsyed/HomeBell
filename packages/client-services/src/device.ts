@@ -2,7 +2,16 @@ import type { DeviceInfo } from '@homebell/contracts';
 
 /** Keys the apps may persist in secure storage. Nothing else goes in there. */
 export type SecureStoreKey =
-  'hb.installId' | 'hb.accessToken' | 'hb.refreshToken' | 'hb.sessionId' | 'hb.displayToken';
+  | 'hb.installId'
+  | 'hb.accessToken'
+  | 'hb.refreshToken'
+  | 'hb.sessionId'
+  | 'hb.claimToken'
+  | 'hb.displayToken'
+  /** The language chosen on this phone (ADR-0022); not secret, kept here so it survives sign-out. */
+  | 'hb.language'
+  /** Set while the app restarts to change layout direction, so it restarts at most once. */
+  | 'hb.directionReload';
 
 /**
  * Platform secure storage: expo-secure-store (Android Keystore / iOS Keychain) on mobile.

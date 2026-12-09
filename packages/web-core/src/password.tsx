@@ -5,6 +5,7 @@ import { unwrap } from '@homebell/api-client';
 import { AuthLayout, Banner, Button, Field, Input } from '@homebell/ui-web';
 import { useApi } from './api';
 import { messageFor } from './api';
+import { t } from '@homebell/copy';
 
 /** "Forgot password" screen: always confirms, so it never reveals whether an e-mail has an account. */
 export function ForgotPasswordScreen({
@@ -27,22 +28,20 @@ export function ForgotPasswordScreen({
   return (
     <AuthLayout
       brand={brand}
-      title="Reset your password"
-      subtitle="We'll e-mail you a link to choose a new one."
+      title={t('web.password.resetTitle')}
+      subtitle={t('web.password.resetSubtitle')}
     >
       {send.isSuccess ? (
         <div className="flex flex-col gap-4">
-          <Banner tone="success">
-            If an account uses {email.trim()}, a reset link is on its way. It works for 1 hour.
-          </Banner>
+          <Banner tone="success">{t('web.password.linkSent', { email: email.trim() })}</Banner>
           <a className="text-sm text-primary underline" href={loginHref}>
-            Back to sign in
+            {t('web.password.backToSignIn')}
           </a>
         </div>
       ) : (
         <form onSubmit={submit} className="flex flex-col gap-4">
           {send.error && <Banner tone="danger">{messageFor(send.error)}</Banner>}
-          <Field label="Work email" required>
+          <Field label={t('web.password.workEmail')} required>
             {(f) => (
               <Input
                 {...f}
@@ -54,10 +53,10 @@ export function ForgotPasswordScreen({
             )}
           </Field>
           <Button type="submit" size="lg" loading={send.isPending} disabled={!email.includes('@')}>
-            Send reset link
+            {t('web.password.sendLink')}
           </Button>
           <a className="text-center text-sm text-text-muted underline" href={loginHref}>
-            Back to sign in
+            {t('web.password.backToSignIn')}
           </a>
         </form>
       )}
@@ -91,20 +90,20 @@ export function ResetPasswordScreen({
   };
   const mismatch = confirm.length > 0 && confirm !== password;
   return (
-    <AuthLayout brand={brand} title="Choose a new password">
+    <AuthLayout brand={brand} title={t('web.password.chooseTitle')}>
       {!token ? (
-        <Banner tone="danger">This link is missing its reset token. Ask for a new link.</Banner>
+        <Banner tone="danger">{t('web.password.noToken')}</Banner>
       ) : reset.isSuccess ? (
         <div className="flex flex-col gap-4">
-          <Banner tone="success">Your password was changed. Sign in with the new password.</Banner>
+          <Banner tone="success">{t('web.password.changed')}</Banner>
           <a className="text-sm text-primary underline" href={loginHref}>
-            Go to sign in
+            {t('web.password.goToSignIn')}
           </a>
         </div>
       ) : (
         <form onSubmit={submit} className="flex flex-col gap-4">
           {reset.error && <Banner tone="danger">{messageFor(reset.error)}</Banner>}
-          <Field label="New password" required hint="At least 12 characters.">
+          <Field label={t('web.password.newPassword')} required hint={t('web.password.atLeast12')}>
             {(f) => (
               <Input
                 {...f}
@@ -116,9 +115,9 @@ export function ResetPasswordScreen({
             )}
           </Field>
           <Field
-            label="Repeat new password"
+            label={t('web.password.repeat')}
             required
-            error={mismatch ? 'Passwords do not match.' : undefined}
+            error={mismatch ? t('web.password.mismatch') : undefined}
           >
             {(f) => (
               <Input
@@ -136,7 +135,7 @@ export function ResetPasswordScreen({
             loading={reset.isPending}
             disabled={password.length < 12 || password !== confirm}
           >
-            Save new password
+            {t('web.password.save')}
           </Button>
         </form>
       )}

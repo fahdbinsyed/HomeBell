@@ -38,6 +38,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/auth/guardian-sign-in-options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Guardian sign-in method of this deployment */
+    get: operations['guardianSignInOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/auth/logout': {
     parameters: {
       query?: never;
@@ -70,6 +87,26 @@ export interface paths {
     options?: never;
     head?: never;
     patch?: never;
+    trace?: never;
+  };
+  '/v1/auth/me/language': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Set a school staff member's language
+     * @description Staff sessions only (guardians use `PATCH /v1/me/profile`; the owner panel is English only). The language must be offered by this deployment (`LanguageCode`).
+     */
+    patch: operations['updateMyLanguage'];
     trace?: never;
   };
   '/v1/auth/otp/resend': {
@@ -151,6 +188,43 @@ export interface paths {
     put?: never;
     /** Rotate the refresh token and get a new access token */
     post: operations['refreshTokens'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/auth/sign-in-codes/preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Show the school of a code before confirming (does not use the code) */
+    post: operations['previewSignInCode'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/auth/sign-in-codes/redeem': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Use a code and sign in on this device
+     * @description Not replayed through Idempotency-Key: the response holds session tokens. Activates only the profile the code was issued for, never profiles in other schools. A `desk` number and QR are one code; using one ends both.
+     */
+    post: operations['redeemSignInCode'];
     delete?: never;
     options?: never;
     head?: never;
@@ -378,6 +452,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/invitations/{invitationId}/claim': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Claim an invitation without OTP; the primary guardian or the school then approves this phone */
+    post: operations['claimInvitation'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/invitations/{invitationId}/otp': {
     parameters: {
       query?: never;
@@ -406,6 +497,40 @@ export interface paths {
     put?: never;
     /** Verify the OTP and redeem the invitation (creates or links a separate guardian account) */
     post: operations['redeemInvitation'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/invitations/claims/complete': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Sign in after the claim was approved */
+    post: operations['completeInvitationClaim'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/invitations/claims/status': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Has the claim been approved yet? (the token stays in the body) */
+    post: operations['invitationClaimStatus'];
     delete?: never;
     options?: never;
     head?: never;
@@ -457,6 +582,26 @@ export interface paths {
     get: operations['getMyDeviceStatus'];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/me/device-move-codes': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Show a QR on this phone that moves the account to a new phone
+     * @description The old phone starts the move, so nobody can send approval requests to it. Works for accounts in several schools. The new phone uses the code like a desk QR and confirms the transfer. Full sessions only.
+     */
+    post: operations['createDeviceMoveCode'];
     delete?: never;
     options?: never;
     head?: never;
@@ -531,6 +676,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/me/guardians/{guardianId}/phone-approval': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Approve or refuse the phone that claimed an invitation */
+    post: operations['decidePhoneApproval'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/me/guardians/{guardianId}/revoke': {
     parameters: {
       query?: never;
@@ -542,6 +704,43 @@ export interface paths {
     put?: never;
     /** Revoke an additional guardian (or pending invitation); the seat returns if reassignments remain */
     post: operations['revokeMyAdditionalGuardian'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/me/invitation-claims': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Claim an invitation from inside the invited account */
+    post: operations['claimInvitationFromAccount'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/me/invitation-options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Schools and children the caller can invite an additional guardian for
+     * @description Schools where the caller is an active primary guardian. Allowed for full sessions and for the limited `guardian.license_purchase` scope, which cannot read `/v1/me/children`.
+     */
+    get: operations['listMyInvitationOptions'];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -718,7 +917,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Guardian profile */
+    /**
+     * Guardian profile
+     * @description Allowed for full sessions and for the limited `guardian.license_purchase` scope.
+     */
     get: operations['getMyProfile'];
     put?: never;
     post?: never;
@@ -758,6 +960,26 @@ export interface paths {
     post?: never;
     /** Remove the push token for this device */
     delete: operations['removePushToken'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/me/sign-in-codes/redeem': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Add a school to the signed-in account with a school code
+     * @description The code must belong to the signed-in account (same user and number). Full sessions only.
+     */
+    post: operations['addWithSignInCode'];
+    delete?: never;
     options?: never;
     head?: never;
     patch?: never;
@@ -1545,6 +1767,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/t/{tenantId}/guardians/{guardianId}/phone-approval': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Approve or refuse a claimed invitation for the school */
+    post: operations['schoolDecidePhoneApproval'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/t/{tenantId}/guardians/{guardianId}/reactivate': {
     parameters: {
       query?: never;
@@ -1573,6 +1812,44 @@ export interface paths {
     put?: never;
     /** Send a welcome SMS with app download instructions (counts against SMS budget) */
     post: operations['sendGuardianWelcome'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/t/{tenantId}/guardians/{guardianId}/sign-in-codes': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** A guardian's sign-in codes (newest first, no secrets) and any phone waiting for approval */
+    get: operations['listSignInCodes'];
+    put?: never;
+    /**
+     * Issue a sign-in code (cancels open ones)
+     * @description Permission `school.guardians.sign_in_codes`. No Idempotency-Key: a retry issues a new code and cancels the old one, and secrets are not kept for replay.
+     */
+    post: operations['issueSignInCode'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/t/{tenantId}/guardians/{guardianId}/sign-in-codes/{codeId}/revoke': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Revoke an open sign-in code */
+    post: operations['revokeSignInCode'];
     delete?: never;
     options?: never;
     head?: never;
@@ -1959,6 +2236,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/t/{tenantId}/sign-in-codes/batch': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Issue link codes for several guardians (printed letters)
+     * @description Permission `school.guardians.sign_in_codes`.
+     */
+    post: operations['issueSignInCodesBatch'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/t/{tenantId}/staff': {
     parameters: {
       query?: never;
@@ -2255,6 +2552,11 @@ export interface components {
       | 'otp.verified'
       | 'otp.failed'
       | 'otp.locked'
+      | 'sign_in_code.issued'
+      | 'sign_in_code.used'
+      | 'sign_in_code.failed'
+      | 'sign_in_code.revoked'
+      | 'device.move_code_created'
       | 'device.registered'
       | 'device.transferred'
       | 'device.transfer_denied'
@@ -2269,6 +2571,7 @@ export interface components {
       | 'invitation.created'
       | 'invitation.resent'
       | 'invitation.redeemed'
+      | 'invitation.claimed'
       | 'invitation.revoked'
       | 'seat.purchased'
       | 'seat.granted'
@@ -2557,7 +2860,7 @@ export interface components {
     DataPlacement: 'shared' | 'dedicated';
     DeviceConflict: {
       activeDevice: components['schemas']['DeviceSummary'];
-      /** @description Single use, 5 min. Proves OTP was completed on the new device. */
+      /** @description Single use, 5 min. Proves an OTP or a school code was completed on the new device. */
       conflictToken: string;
       expiresAt: components['schemas']['Timestamp'];
       purchase: {
@@ -2593,6 +2896,14 @@ export interface components {
       lat: number;
       /** Format: double */
       lng: number;
+    };
+    DeviceMoveCode: {
+      expiresAt: components['schemas']['Timestamp'];
+      /**
+       * Format: uri
+       * @description Content of the QR. The secret is after `#`, so it never reaches a web server.
+       */
+      url: string;
     };
     /** @enum {string} */
     DevicePlatform: 'android' | 'ios';
@@ -2699,6 +3010,8 @@ export interface components {
       settings: {
         /** @description A request waiting longer than this is flagged on the board for staff to follow up. Same value as the school's requestedStaleMinutes timeout. */
         followUpAfterMinutes: number;
+        /** @description The school's default language (TenantSettings.locale): the board shows its labels in it. Older servers leave it out; boards then use English. Names are shown as entered. */
+        language?: components['schemas']['LanguageCode'];
         logoUrl?: string | null;
         primaryColor?: string | null;
         schoolName: string;
@@ -2834,6 +3147,9 @@ export interface components {
       | 'OTP_CHALLENGE_NOT_FOUND'
       | 'OTP_TEMPORARILY_UNAVAILABLE'
       | 'PHONE_NOT_SUPPORTED'
+      | 'SIGN_IN_METHOD_DISABLED'
+      | 'SIGN_IN_CODE_INVALID'
+      | 'SIGN_IN_CODE_NEEDS_SUPPORT'
       | 'DEVICE_ID_REQUIRED'
       | 'DEVICE_REVOKED'
       | 'DEVICE_MISMATCH'
@@ -2872,6 +3188,8 @@ export interface components {
       | 'INVITATION_ALREADY_USED'
       | 'INVITATION_REVOKED'
       | 'INVITATION_PHONE_MISMATCH'
+      | 'INVITATION_ACCOUNT_EXISTS'
+      | 'INVITATION_NOT_APPROVED'
       | 'NO_AVAILABLE_SEAT'
       | 'SEAT_REASSIGNMENT_LIMIT'
       | 'INVALID_VALIDITY_WINDOW'
@@ -3048,8 +3366,11 @@ export interface components {
       items: components['schemas']['GuardianPickupRequest'][];
     };
     GuardianProfileSummary: {
+      defaultLanguage?: components['schemas']['LanguageCode'];
       guardianId: components['schemas']['Uuid'];
       kind: components['schemas']['GuardianKind'];
+      /** @description Languages the school turned on (TenantSettings.languages). Always returned by the server. */
+      languages?: components['schemas']['LanguageCode'][];
       operationalMode: components['schemas']['OperationalMode'];
       state: components['schemas']['GuardianState'];
       tenantId: components['schemas']['Uuid'];
@@ -3059,10 +3380,18 @@ export interface components {
     };
     GuardianProfileUpdate: {
       fullName?: components['schemas']['PersonName'];
-      locale?: string;
+      locale?: components['schemas']['LanguageCode'];
     };
     /** @enum {string} */
     GuardianRole: 'guardian.primary' | 'guardian.additional';
+    /**
+     * @description Deployment setting (ADR-0021).
+     * @enum {string}
+     */
+    GuardianSignInMethod: 'otp' | 'school_code';
+    GuardianSignInOptions: {
+      method: components['schemas']['GuardianSignInMethod'];
+    };
     /** @enum {string} */
     GuardianState:
       'pending_activation' | 'active' | 'blocked' | 'deactivated' | 'revoked' | 'expired';
@@ -3148,9 +3477,52 @@ export interface components {
       file: string;
       type: components['schemas']['ImportType'];
     };
+    /** @description The phone that claimed the invitation. */
+    InvitationClaim: {
+      claimedAt: components['schemas']['Timestamp'];
+      claimId: components['schemas']['Uuid'];
+      model: string;
+      platform: components['schemas']['DevicePlatform'];
+    };
+    InvitationClaimCreated: {
+      /** @description Bound to this install. It can only ask for the state and, once approved, sign in. Expires with the invitation. */
+      claimToken: string;
+      expiresAt: components['schemas']['Timestamp'];
+    };
+    InvitationClaimRequest: {
+      code: string;
+      device: components['schemas']['DeviceInfo'];
+      fullName?: components['schemas']['PersonName'];
+      phone: components['schemas']['PhoneE164'];
+      termsVersion?: string;
+    };
+    InvitationClaimState: {
+      expiresAt: components['schemas']['Timestamp'];
+      /** @enum {string} */
+      state: 'awaiting_approval' | 'approved';
+    };
+    InvitationClaimTokenRequest: {
+      claimToken: string;
+    };
     InvitationLookupRequest: {
       /** @description Case-insensitive; an optional hyphen after 5 chars is allowed. */
       code: string;
+    };
+    InvitationOptionChild: {
+      className: string;
+      firstName: string;
+      preferredName?: string | null;
+      sectionName?: string | null;
+      studentId: components['schemas']['Uuid'];
+    };
+    InvitationOptions: {
+      schools: components['schemas']['InvitationOptionSchool'][];
+    };
+    InvitationOptionSchool: {
+      canPurchaseSeats: boolean;
+      children: components['schemas']['InvitationOptionChild'][];
+      tenantId: components['schemas']['Uuid'];
+      tenantName: string;
     };
     InvitationOtpRequest: {
       /** @description The invitation code again (proves possession). */
@@ -3175,9 +3547,14 @@ export interface components {
       otpCode: string;
       termsVersion?: string;
     };
-    /** @enum {string} */
-    InvitationState: 'pending' | 'redeemed' | 'expired' | 'revoked';
+    /**
+     * @description awaiting_approval = claimed without OTP, waiting for the primary guardian or the school (ADR-0021).
+     * @enum {string}
+     */
+    InvitationState: 'pending' | 'awaiting_approval' | 'redeemed' | 'expired' | 'revoked';
     InvitationStatus: {
+      /** @description Set while the state is `awaiting_approval`. */
+      claim?: components['schemas']['InvitationClaim'] | null;
       createdAt: components['schemas']['Timestamp'];
       expiresAt: components['schemas']['Timestamp'];
       id: components['schemas']['Uuid'];
@@ -3190,6 +3567,14 @@ export interface components {
       fullName: components['schemas']['PersonName'];
       roles: components['schemas']['PlatformRole'][];
     };
+    IssueSignInCodeRequest: {
+      kind: components['schemas']['SignInCodeKind'];
+    };
+    /**
+     * @description A language HomeBell ships (`en`, `ar`, `ta`; more arrive with app releases, ADR-0022). The server refuses a language this deployment does not offer: draft (unreviewed) languages are offered in development only.
+     * @example ar
+     */
+    LanguageCode: string;
     LicenseSeat: {
       /** Format: uuid */
       assignedGuardianId?: string | null;
@@ -3306,12 +3691,17 @@ export interface components {
       email?: string | null;
       fullName: string;
       guardianProfiles: components['schemas']['GuardianProfileSummary'][];
-      /** @example en */
+      /**
+       * @description The person's chosen language, else `en`. Apps pick the language to show with `preferredLocale`.
+       * @example en
+       */
       locale: string;
       maskedPhone?: string | null;
       memberships: components['schemas']['TenantMembershipSummary'][];
       platformPermissions: components['schemas']['Permission'][];
       platformRoles: components['schemas']['PlatformRole'][];
+      /** @description The language the person chose, or null when they never chose one: then each school's `defaultLanguage` applies (notifications follow the same rule). */
+      preferredLocale?: components['schemas']['LanguageCode'] | null;
       session: {
         /** Format: uuid */
         deviceId?: string | null;
@@ -3398,6 +3788,7 @@ export interface components {
       | 'pickup_reminder'
       | 'access_changed'
       | 'invitation_redeemed'
+      | 'phone_approval_needed'
       | 'device_transferred'
       | 'license_expiring'
       | 'tenant_notice'
@@ -3548,6 +3939,7 @@ export interface components {
       | 'school.guardians.read'
       | 'school.guardians.write'
       | 'school.guardians.block'
+      | 'school.guardians.sign_in_codes'
       | 'school.devices.override'
       | 'school.displays.manage'
       | 'school.queue.read'
@@ -3558,6 +3950,15 @@ export interface components {
       | 'school.audit.read'
       | 'school.subscription.read';
     PersonName: string;
+    PhoneApprovalRequest: {
+      /** @description The claim that was shown, so a decision never applies to another phone. */
+      claimId: components['schemas']['Uuid'];
+      /**
+       * @description refuse revokes the invitation; resend creates a new one.
+       * @enum {string}
+       */
+      decision: 'approve' | 'refuse';
+    };
     /** @example +15551234567 */
     PhoneE164: string;
     /** @enum {string} */
@@ -3907,6 +4308,88 @@ export interface components {
       planVersionId: components['schemas']['Uuid'];
       startsAt: components['schemas']['Timestamp'];
     };
+    SignInCode: {
+      createdAt: components['schemas']['Timestamp'];
+      /** @description Display name of the staff member. */
+      createdBy: string;
+      expiresAt: components['schemas']['Timestamp'];
+      id: components['schemas']['Uuid'];
+      kind: components['schemas']['SignInCodeKind'];
+      state: components['schemas']['SignInCodeState'];
+      /** Format: date-time */
+      usedAt?: string | null;
+      /** @description Model of the phone that used it. */
+      usedOnModel?: string | null;
+    };
+    SignInCodeAdded: {
+      activatedProfiles: components['schemas']['GuardianProfileSummary'][];
+    };
+    SignInCodeBatchRequest: {
+      guardianIds: components['schemas']['Uuid'][];
+    };
+    SignInCodeBatchResult: {
+      items: {
+        created: components['schemas']['SignInCodeCreated'];
+        fullName: string;
+        guardianId: components['schemas']['Uuid'];
+      }[];
+      /** @description Unknown guardians, and those a code cannot be issued for. */
+      skipped: components['schemas']['Uuid'][];
+    };
+    SignInCodeCreated: {
+      /** @description `link` only. */
+      code?: string | null;
+      /**
+       * Format: date-time
+       * @description Set when a new phone would have to wait. If it is a new phone, also create a cooldown override (`…/cooldown-overrides`).
+       */
+      cooldownEndsAt?: string | null;
+      /** @description `desk` only. */
+      number?: string | null;
+      signInCode: components['schemas']['SignInCode'];
+      /**
+       * Format: uri
+       * @description QR content or link. The secret is after `#`, so it never reaches a web server.
+       */
+      url: string;
+    };
+    /**
+     * @description desk = QR and number shown at school (15 min); link = link or printed letter (72 h).
+     * @enum {string}
+     */
+    SignInCodeKind: 'desk' | 'link';
+    SignInCodeList: {
+      claim?: components['schemas']['InvitationClaim'] | null;
+      items: components['schemas']['SignInCode'][];
+    };
+    SignInCodePreview: {
+      expiresAt: components['schemas']['Timestamp'];
+      phoneRequired: boolean;
+      /** @enum {string} */
+      purpose: 'sign_in' | 'device_move';
+      /** @description Null for a device move. Never a child's name. */
+      tenantName?: string | null;
+    };
+    SignInCodePreviewRequest: {
+      /** @description Required for `number` and, when redeeming, for `code`. Ignored for `qr` and inside an account. */
+      phone?: components['schemas']['PhoneE164'] | null;
+      proof: components['schemas']['SignInCodeProof'];
+      secret: string;
+    };
+    /**
+     * @description qr = secret from a scanned QR; number = 8-digit desk number; code = 10-character link or letter code.
+     * @enum {string}
+     */
+    SignInCodeProof: 'qr' | 'number' | 'code';
+    SignInCodeRedeemRequest: {
+      device: components['schemas']['DeviceInfo'];
+      /** @description Required for `number` and `code`; ignored for `qr`. */
+      phone?: components['schemas']['PhoneE164'] | null;
+      proof: components['schemas']['SignInCodeProof'];
+      secret: string;
+    };
+    /** @enum {string} */
+    SignInCodeState: 'open' | 'used' | 'expired' | 'revoked' | 'locked';
     /** @enum {string} */
     SortDirection: 'asc' | 'desc';
     StaffCancelRequest: {
@@ -3934,6 +4417,9 @@ export interface components {
       expiresAt: components['schemas']['Timestamp'];
       role: components['schemas']['SchoolRole'];
       tenantName: string;
+    };
+    StaffLanguageUpdate: {
+      locale: components['schemas']['LanguageCode'];
     };
     StaffList: {
       members: components['schemas']['StaffMember'][];
@@ -4112,6 +4598,9 @@ export interface components {
       | 'offboarding'
       | 'expired';
     TenantMembershipSummary: {
+      defaultLanguage?: components['schemas']['LanguageCode'];
+      /** @description Languages the school turned on (TenantSettings.languages). Always returned by the server. */
+      languages?: components['schemas']['LanguageCode'][];
       membershipId: components['schemas']['Uuid'];
       operationalMode: components['schemas']['OperationalMode'];
       permissions: components['schemas']['Permission'][];
@@ -4149,7 +4638,10 @@ export interface components {
         /** @enum {string} */
         theme: 'light' | 'dark' | 'auto';
       };
-      locale: string;
+      /** @description Languages the school turns on; each guardian and staff member picks one of them. Optional on save for older clients: omitted keeps the saved list (and adds `locale` if missing). Always returned. */
+      languages?: components['schemas']['LanguageCode'][];
+      /** @description The school's default language. Must be one of `languages`. */
+      locale: components['schemas']['LanguageCode'];
       locationRule: {
         center?: components['schemas']['GeoPoint'] | null;
         /** @description Requires feature dismissal.location_rule. */
@@ -4562,6 +5054,27 @@ export interface operations {
       422: components['responses']['Unprocessable'];
     };
   };
+  guardianSignInOptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Options. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['GuardianSignInOptions'];
+        };
+      };
+      429: components['responses']['TooManyRequests'];
+    };
+  };
   logout: {
     parameters: {
       query?: never;
@@ -4596,6 +5109,33 @@ export interface operations {
       401: components['responses']['Unauthorized'];
     };
   };
+  updateMyLanguage: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['StaffLanguageUpdate'];
+      };
+    };
+    responses: {
+      /** @description Current user with the new language. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Me'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+    };
+  };
   otpResend: {
     parameters: {
       query?: never;
@@ -4622,6 +5162,15 @@ export interface operations {
         };
       };
       404: components['responses']['NotFound'];
+      /** @description SIGN_IN_METHOD_DISABLED. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
       429: components['responses']['TooManyRequests'];
       503: components['responses']['ServerError'];
     };
@@ -4652,6 +5201,15 @@ export interface operations {
         };
       };
       400: components['responses']['BadRequest'];
+      /** @description SIGN_IN_METHOD_DISABLED. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
       /** @description PHONE_NOT_SUPPORTED. */
       422: {
         headers: {
@@ -4701,6 +5259,15 @@ export interface operations {
       400: components['responses']['BadRequest'];
       /** @description OTP_CHALLENGE_NOT_FOUND. */
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description SIGN_IN_METHOD_DISABLED. */
+      409: {
         headers: {
           [name: string]: unknown;
         };
@@ -4795,6 +5362,100 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
+    };
+  };
+  previewSignInCode: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description App install ID (UUID) stored in secure storage. Required on all guardian-app requests. */
+        'X-Device-Id': components['parameters']['DeviceId'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SignInCodePreviewRequest'];
+      };
+    };
+    responses: {
+      /** @description Preview. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SignInCodePreview'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      /** @description SIGN_IN_METHOD_DISABLED. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description SIGN_IN_CODE_INVALID (the same answer for an unknown number and a wrong, expired, used or revoked code). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      429: components['responses']['TooManyRequests'];
+    };
+  };
+  redeemSignInCode: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description App install ID (UUID) stored in secure storage. Required on all guardian-app requests. */
+        'X-Device-Id': components['parameters']['DeviceId'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SignInCodeRedeemRequest'];
+      };
+    };
+    responses: {
+      /** @description Signed in, or `device_conflict` when the account is active on another device. Never `no_account`. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OtpVerifyResult'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      /** @description SIGN_IN_METHOD_DISABLED, or SIGN_IN_CODE_NEEDS_SUPPORT (only after the code was proven valid). */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description SIGN_IN_CODE_INVALID (the same answer for an unknown number and a wrong, expired, used or revoked code). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      429: components['responses']['TooManyRequests'];
     };
   };
   staffInvitationAccept: {
@@ -5160,6 +5821,57 @@ export interface operations {
       429: components['responses']['TooManyRequests'];
     };
   };
+  claimInvitation: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description App install ID (UUID) stored in secure storage. Required on all guardian-app requests. */
+        'X-Device-Id': components['parameters']['DeviceId'];
+      };
+      path: {
+        invitationId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['InvitationClaimRequest'];
+      };
+    };
+    responses: {
+      /** @description Waiting for approval. No session yet. */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InvitationClaimCreated'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      404: components['responses']['NotFound'];
+      /** @description SIGN_IN_METHOD_DISABLED, or INVITATION_ACCOUNT_EXISTS (sign in first, then claim from inside the account). */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      410: components['responses']['Gone'];
+      /** @description INVITATION_PHONE_MISMATCH (5 wrong numbers revoke the invitation). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      429: components['responses']['TooManyRequests'];
+    };
+  };
   sendInvitationOtp: {
     parameters: {
       query?: never;
@@ -5188,6 +5900,15 @@ export interface operations {
         };
       };
       404: components['responses']['NotFound'];
+      /** @description SIGN_IN_METHOD_DISABLED. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
       410: components['responses']['Gone'];
       /** @description INVITATION_PHONE_MISMATCH. */
       422: {
@@ -5232,9 +5953,111 @@ export interface operations {
       };
       400: components['responses']['BadRequest'];
       404: components['responses']['NotFound'];
-      409: components['responses']['Conflict'];
+      /** @description SIGN_IN_METHOD_DISABLED, or another state conflict; see `code` (e.g. IDEMPOTENCY_IN_PROGRESS). */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
       410: components['responses']['Gone'];
       422: components['responses']['Unprocessable'];
+      429: components['responses']['TooManyRequests'];
+    };
+  };
+  completeInvitationClaim: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description App install ID (UUID) stored in secure storage. Required on all guardian-app requests. */
+        'X-Device-Id': components['parameters']['DeviceId'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['InvitationClaimTokenRequest'];
+      };
+    };
+    responses: {
+      /** @description Signed in, or `device_conflict`. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OtpVerifyResult'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      /** @description SIGN_IN_METHOD_DISABLED, INVITATION_NOT_APPROVED or INVITATION_ACCOUNT_EXISTS (checked again before a phone is let in). */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description INVITATION_EXPIRED, INVITATION_ALREADY_USED or INVITATION_REVOKED (also for an unknown token). */
+      410: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      429: components['responses']['TooManyRequests'];
+    };
+  };
+  invitationClaimStatus: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description App install ID (UUID) stored in secure storage. Required on all guardian-app requests. */
+        'X-Device-Id': components['parameters']['DeviceId'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['InvitationClaimTokenRequest'];
+      };
+    };
+    responses: {
+      /** @description Claim state. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InvitationClaimState'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      /** @description SIGN_IN_METHOD_DISABLED. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description INVITATION_EXPIRED or INVITATION_REVOKED (also for an unknown token). */
+      410: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
       429: components['responses']['TooManyRequests'];
     };
   };
@@ -5334,6 +6157,42 @@ export interface operations {
       400: components['responses']['BadRequest'];
       401: components['responses']['Unauthorized'];
       403: components['responses']['Forbidden'];
+    };
+  };
+  createDeviceMoveCode: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description App install ID (UUID) stored in secure storage. Required on all guardian-app requests. */
+        'X-Device-Id': components['parameters']['DeviceId'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Move code. Shown once; a new one cancels the old one. */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DeviceMoveCode'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      /** @description SIGN_IN_METHOD_DISABLED or DEVICE_TRANSFER_COOLDOWN (`meta.cooldownEndsAt`). */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      429: components['responses']['TooManyRequests'];
     };
   };
   createGuardianInvitation: {
@@ -5479,6 +6338,48 @@ export interface operations {
       429: components['responses']['TooManyRequests'];
     };
   };
+  decidePhoneApproval: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description App install ID (UUID) stored in secure storage. Required on all guardian-app requests. */
+        'X-Device-Id': components['parameters']['DeviceId'];
+      };
+      path: {
+        guardianId: components['parameters']['GuardianIdPath'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PhoneApprovalRequest'];
+      };
+    };
+    responses: {
+      /** @description Decided. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdditionalGuardian'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      /** @description CONFLICT (no such claim is waiting) or INVITATION_ACCOUNT_EXISTS (checked again before a phone is let in). */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
   revokeMyAdditionalGuardian: {
     parameters: {
       query?: never;
@@ -5507,6 +6408,82 @@ export interface operations {
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
       409: components['responses']['Conflict'];
+    };
+  };
+  claimInvitationFromAccount: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description App install ID (UUID) stored in secure storage. Required on all guardian-app requests. */
+        'X-Device-Id': components['parameters']['DeviceId'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['InvitationLookupRequest'];
+      };
+    };
+    responses: {
+      /** @description Waiting for approval. */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InvitationClaimState'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      /** @description INVITATION_NOT_FOUND (also for another person's invitation). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description SIGN_IN_METHOD_DISABLED. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      410: components['responses']['Gone'];
+      429: components['responses']['TooManyRequests'];
+    };
+  };
+  listMyInvitationOptions: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description App install ID (UUID) stored in secure storage. Required on all guardian-app requests. */
+        'X-Device-Id': components['parameters']['DeviceId'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Invitation options. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InvitationOptions'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
     };
   };
   createPurchaseIntent: {
@@ -5995,6 +6972,55 @@ export interface operations {
       400: components['responses']['BadRequest'];
       401: components['responses']['Unauthorized'];
       403: components['responses']['Forbidden'];
+    };
+  };
+  addWithSignInCode: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description App install ID (UUID) stored in secure storage. Required on all guardian-app requests. */
+        'X-Device-Id': components['parameters']['DeviceId'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SignInCodePreviewRequest'];
+      };
+    };
+    responses: {
+      /** @description Profile added. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SignInCodeAdded'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      /** @description SIGN_IN_METHOD_DISABLED. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description SIGN_IN_CODE_INVALID (also for another person's code). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      429: components['responses']['TooManyRequests'];
     };
   };
   acceptTerms: {
@@ -7663,6 +8689,38 @@ export interface operations {
       };
     };
   };
+  schoolDecidePhoneApproval: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        guardianId: components['parameters']['GuardianIdPath'];
+        /** @description Tenant (school) ID. Validated against the caller's scope; foreign tenants return 404. */
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PhoneApprovalRequest'];
+      };
+    };
+    responses: {
+      204: components['responses']['NoContent'];
+      400: components['responses']['BadRequest'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      /** @description CONFLICT (no such claim is waiting) or INVITATION_ACCOUNT_EXISTS (checked again before a phone is let in). */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
   reactivateGuardian: {
     parameters: {
       query?: never;
@@ -7716,7 +8774,118 @@ export interface operations {
       };
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
+      /** @description SIGN_IN_METHOD_DISABLED (school codes replace the SMS; use the letter codes). */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
       429: components['responses']['TooManyRequests'];
+    };
+  };
+  listSignInCodes: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        guardianId: components['parameters']['GuardianIdPath'];
+        /** @description Tenant (school) ID. Validated against the caller's scope; foreign tenants return 404. */
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Codes. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SignInCodeList'];
+        };
+      };
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+    };
+  };
+  issueSignInCode: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        guardianId: components['parameters']['GuardianIdPath'];
+        /** @description Tenant (school) ID. Validated against the caller's scope; foreign tenants return 404. */
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['IssueSignInCodeRequest'];
+      };
+    };
+    responses: {
+      /** @description Code. The secret is shown once; only its hash is stored. */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SignInCodeCreated'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      /** @description SIGN_IN_METHOD_DISABLED, GUARDIAN_BLOCKED or GUARDIAN_DEACTIVATED, or CONFLICT (an additional guardian who has not been approved uses the invitation). */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  revokeSignInCode: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        codeId: string;
+        guardianId: components['parameters']['GuardianIdPath'];
+        /** @description Tenant (school) ID. Validated against the caller's scope; foreign tenants return 404. */
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Revoked. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SignInCode'];
+        };
+      };
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      /** @description CONFLICT (not open). */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
     };
   };
   unblockGuardian: {
@@ -8538,6 +9707,45 @@ export interface operations {
       412: components['responses']['PreconditionFailed'];
     };
   };
+  issueSignInCodesBatch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Tenant (school) ID. Validated against the caller's scope; foreign tenants return 404. */
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SignInCodeBatchRequest'];
+      };
+    };
+    responses: {
+      /** @description Codes. Shown once. */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SignInCodeBatchResult'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      /** @description SIGN_IN_METHOD_DISABLED. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
   listStaff: {
     parameters: {
       query?: never;
@@ -9045,6 +10253,11 @@ export const auditActionValues: ReadonlyArray<
   'otp.verified',
   'otp.failed',
   'otp.locked',
+  'sign_in_code.issued',
+  'sign_in_code.used',
+  'sign_in_code.failed',
+  'sign_in_code.revoked',
+  'device.move_code_created',
   'device.registered',
   'device.transferred',
   'device.transfer_denied',
@@ -9059,6 +10272,7 @@ export const auditActionValues: ReadonlyArray<
   'invitation.created',
   'invitation.resent',
   'invitation.redeemed',
+  'invitation.claimed',
   'invitation.revoked',
   'seat.purchased',
   'seat.granted',
@@ -9189,6 +10403,9 @@ export const errorCodeValues: ReadonlyArray<
   'OTP_CHALLENGE_NOT_FOUND',
   'OTP_TEMPORARILY_UNAVAILABLE',
   'PHONE_NOT_SUPPORTED',
+  'SIGN_IN_METHOD_DISABLED',
+  'SIGN_IN_CODE_INVALID',
+  'SIGN_IN_CODE_NEEDS_SUPPORT',
   'DEVICE_ID_REQUIRED',
   'DEVICE_REVOKED',
   'DEVICE_MISMATCH',
@@ -9227,6 +10444,8 @@ export const errorCodeValues: ReadonlyArray<
   'INVITATION_ALREADY_USED',
   'INVITATION_REVOKED',
   'INVITATION_PHONE_MISMATCH',
+  'INVITATION_ACCOUNT_EXISTS',
+  'INVITATION_NOT_APPROVED',
   'NO_AVAILABLE_SEAT',
   'SEAT_REASSIGNMENT_LIMIT',
   'INVALID_VALIDITY_WINDOW',
@@ -9268,6 +10487,9 @@ export const guardianKindValues: ReadonlyArray<
 export const guardianRoleValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['GuardianRole']
 > = ['guardian.primary', 'guardian.additional'];
+export const guardianSignInMethodValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['GuardianSignInMethod']
+> = ['otp', 'school_code'];
 export const guardianStateValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['GuardianState']
 > = ['pending_activation', 'active', 'blocked', 'deactivated', 'revoked', 'expired'];
@@ -9280,9 +10502,12 @@ export const importStatusValues: ReadonlyArray<
 export const importTypeValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['ImportType']
 > = ['students_with_guardians'];
+export const invitationClaimStateStateValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['InvitationClaimState']['state']
+> = ['awaiting_approval', 'approved'];
 export const invitationStateValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['InvitationState']
-> = ['pending', 'redeemed', 'expired', 'revoked'];
+> = ['pending', 'awaiting_approval', 'redeemed', 'expired', 'revoked'];
 export const licenseSeatSourceValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['LicenseSeatSource']
 > = ['purchase', 'school_grant', 'platform_grant'];
@@ -9334,6 +10559,7 @@ export const notificationTypeValues: ReadonlyArray<
   'pickup_reminder',
   'access_changed',
   'invitation_redeemed',
+  'phone_approval_needed',
   'device_transferred',
   'license_expiring',
   'tenant_notice',
@@ -9399,6 +10625,7 @@ export const permissionValues: ReadonlyArray<
   'school.guardians.read',
   'school.guardians.write',
   'school.guardians.block',
+  'school.guardians.sign_in_codes',
   'school.devices.override',
   'school.displays.manage',
   'school.queue.read',
@@ -9409,6 +10636,9 @@ export const permissionValues: ReadonlyArray<
   'school.audit.read',
   'school.subscription.read',
 ];
+export const phoneApprovalRequestDecisionValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['PhoneApprovalRequest']['decision']
+> = ['approve', 'refuse'];
 export const pickupActorTypeValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['PickupActorType']
 > = ['guardian', 'staff', 'system'];
@@ -9491,6 +10721,18 @@ export const sessionRevokeReasonValues: ReadonlyArray<
 export const sessionScopeValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['SessionScope']
 > = ['full', 'guardian.license_purchase', 'support.read_only'];
+export const signInCodeKindValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['SignInCodeKind']
+> = ['desk', 'link'];
+export const signInCodePreviewPurposeValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['SignInCodePreview']['purpose']
+> = ['sign_in', 'device_move'];
+export const signInCodeProofValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['SignInCodeProof']
+> = ['qr', 'number', 'code'];
+export const signInCodeStateValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['SignInCodeState']
+> = ['open', 'used', 'expired', 'revoked', 'locked'];
 export const sortDirectionValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['SortDirection']
 > = ['asc', 'desc'];

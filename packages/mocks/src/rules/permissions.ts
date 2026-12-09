@@ -13,6 +13,7 @@ const SCHOOL: Record<SchoolRole, Permission[]> = {
     'school.guardians.write',
     'school.guardians.block',
     'school.devices.override',
+    'school.guardians.sign_in_codes',
     'school.displays.manage',
     'school.queue.read',
     'school.queue.dispatch',

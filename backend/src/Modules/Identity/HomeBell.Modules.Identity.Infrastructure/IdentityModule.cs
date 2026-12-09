@@ -7,6 +7,7 @@ using HomeBell.BuildingBlocks.Infrastructure.Security;
 using HomeBell.Modules.Identity.Application;
 using HomeBell.Modules.Identity.Contracts;
 using HomeBell.Modules.Identity.Domain;
+using HomeBell.Modules.Notifications.Contracts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
@@ -70,6 +71,17 @@ public sealed class IdentityModule : IModule
         {
             throw new InvalidOperationException("Otp:HashKey must be base64 (e.g. `openssl rand -base64 32`).");
         }
+        var signIn = configuration.GetSection("GuardianSignIn").Get<GuardianSignInSettings>() ?? new GuardianSignInSettings();
+        if (!GuardianSignInMethod.All.Contains(signIn.Method))
+        {
+            throw new InvalidOperationException($"GuardianSignIn:Method must be one of: {string.Join(", ", GuardianSignInMethod.All)}.");
+        }
+
+        services.AddSingleton(signIn);
+        services.AddScoped<INotificationLanguage, NotificationLanguage>();
+        services.AddSingleton(configuration.GetSection("Languages").Get<LanguageSettings>() ?? new LanguageSettings());
+        services.AddScoped<GuardianSignInService>();
+        services.AddScoped<SchoolCodeSignInService>();
         services.AddScoped<SessionService>();
         services.AddScoped<MeBuilder>();
         services.AddScoped<StaffAuthService>();
@@ -117,6 +129,7 @@ public sealed class IdentityModule : IModule
         GuardianMeEndpoints.Map(endpoints);
         DeviceTransferEndpoints.Map(endpoints);
         InvitationEndpoints.Map(endpoints);
+        SchoolCodeEndpoints.Map(endpoints);
 
         var auth = endpoints.MapGroup("/v1/auth").RequireRateLimiting("auth");
 
@@ -168,6 +181,18 @@ public sealed class IdentityModule : IModule
             var user = await db.Users.AsNoTracking().FirstAsync(u => u.Id == session.UserId, ct);
             return await me.BuildAsync(user, session, ct);
         }).RequireSession(SessionKind.All.ToArray(), SessionScope.All.ToArray());
+
+        // School staff pick their language (ADR-0022). Guardians use PATCH /v1/me/profile; the owner panel is English.
+        auth.MapPatch("/me/language", async (StaffLanguageUpdate b, ICurrentActor actor, IdentityDbContext db, MeBuilder me, LanguageSettings languages, CancellationToken ct) =>
+        {
+            var v = new Validator().Required("locale", b.Locale);
+            languages.Check(v, "locale", b.Locale).ThrowIfInvalid();
+            var session = await db.Sessions.AsNoTracking().FirstOrDefaultAsync(s => s.Id == actor.SessionId, ct) ?? throw Problem.Of(ErrorCodes.SessionRevoked);
+            var user = await db.Users.FirstAsync(u => u.Id == session.UserId, ct);
+            user.Locale = b.Locale;
+            await db.SaveChangesAsync(ct);
+            return await me.BuildAsync(user, session, ct);
+        }).RequireSession([SessionKind.Staff], [SessionScope.Full]);
     }
 
     /// <summary>X-Device-Id (app install id). Required for OTP verify (DEVICE_ID_REQUIRED).</summary>
@@ -193,6 +218,11 @@ internal sealed class UserAccounts(IdentityDbContext db, IClock clock) : IUserAc
         await db.SaveChangesAsync(cancellationToken);
         return user.Id;
     }
+
+    public async Task<bool> IsUnusedAsync(Guid userId, CancellationToken cancellationToken) =>
+        !await db.Devices.AnyAsync(d => d.UserId == userId, cancellationToken)
+        && !await db.Credentials.AnyAsync(c => c.UserId == userId, cancellationToken)
+        && !await db.PlatformRoles.AnyAsync(r => r.UserId == userId, cancellationToken);
 
     public async Task<Guid> EnsureByEmailAsync(string email, string fullName, CancellationToken cancellationToken)
     {

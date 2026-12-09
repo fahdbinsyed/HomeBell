@@ -16,7 +16,9 @@ import {
   useToast,
 } from '@homebell/ui-web';
 import { messageFor, useApi, useIdempotencyKey } from '@homebell/web-core';
+import { useImportTemplate } from '@/lib/import-template';
 import { schoolKey, useSchool } from '@/lib/school';
+import { t } from '@homebell/copy';
 
 export default function ImportPage() {
   const { tenantId } = useSchool();
@@ -30,19 +32,7 @@ export default function ImportPage() {
   const [skipErrors, setSkipErrors] = useState(false);
   const [onlyProblems, setOnlyProblems] = useState(true);
 
-  const downloadTemplate = async () => {
-    const r = await client.GET('/v1/t/{tenantId}/imports/template', {
-      params: { path: { tenantId } },
-      parseAs: 'text',
-    });
-    if (!r.response.ok) return toast('Could not download the template', 'danger');
-    const url = URL.createObjectURL(new Blob([r.data as unknown as string], { type: 'text/csv' }));
-    Object.assign(document.createElement('a'), {
-      href: url,
-      download: 'homebell-students-template.csv',
-    }).click();
-    URL.revokeObjectURL(url);
-  };
+  const downloadTemplate = useImportTemplate();
   const upload = useMutation({
     mutationFn: (file: File) =>
       unwrap(
@@ -87,7 +77,10 @@ export default function ImportPage() {
       setJob(j);
       void qc.invalidateQueries({ queryKey: schoolKey(tenantId, 'students') });
       toast(
-        `Import complete: ${j.summary.studentsToCreate} added, ${j.summary.studentsToUpdate} updated`,
+        t('school.import.complete', {
+          added: j.summary.studentsToCreate,
+          updated: j.summary.studentsToUpdate,
+        }),
       );
     },
   });
@@ -95,22 +88,25 @@ export default function ImportPage() {
   return (
     <>
       <PageHeader
-        title="Import students & guardians"
-        breadcrumbs={[{ label: 'Students', href: `/t/${tenantId}/students` }, { label: 'Import' }]}
-        description="Upload a CSV. Nothing changes until you review the preview and confirm. Each row needs the student, class and primary guardian's mobile number."
+        title={t('school.import.importStudentsGuardians')}
+        breadcrumbs={[
+          { label: t('school.import.students'), href: `/t/${tenantId}/students` },
+          { label: t('school.import.crumb') },
+        ]}
+        description={t('school.import.uploadACsvNothing')}
       />
       <div className="flex flex-col gap-6">
-        <Card title="1. Upload">
+        <Card title={t('school.import.n1Upload')}>
           <div className="flex flex-wrap items-center gap-3">
             <Button variant="secondary" onClick={downloadTemplate}>
-              Download template
+              {t('school.import.downloadTemplate')}
             </Button>
             <input
               ref={fileRef}
               type="file"
               accept=".csv,text/csv"
-              className="text-sm file:mr-3 file:rounded-md file:border file:border-border-strong file:bg-surface file:px-3 file:py-1.5 file:text-sm"
-              aria-label="CSV file"
+              className="text-sm file:me-3 file:h-[42px] file:rounded-md file:border file:border-border-strong file:bg-surface file:px-4 file:text-sm file:font-bold"
+              aria-label={t('school.import.csvFile')}
               onChange={(e) => {
                 const f = e.target.files?.[0];
                 if (f) {
@@ -119,7 +115,7 @@ export default function ImportPage() {
                 }
               }}
             />
-            {upload.isPending && <Badge tone="info">Checking file…</Badge>}
+            {upload.isPending && <Badge tone="info">{t('school.import.checkingFile')}</Badge>}
           </div>
           {upload.error && (
             <div className="mt-4">
@@ -128,45 +124,48 @@ export default function ImportPage() {
           )}
         </Card>
         {job && (
-          <Card title="2. Review" description={job.fileName}>
+          <Card title={t('school.import.n2Review')} description={job.fileName}>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <StatCard label="Rows" value={job.summary.totalRows} />
+              <StatCard label={t('school.import.rows')} value={job.summary.totalRows} />
               <StatCard
-                label="Ready"
+                label={t('school.import.ready')}
                 value={job.summary.validRows + job.summary.warningRows}
                 tone="success"
-                hint={`${job.summary.warningRows} will update existing students`}
+                hint={t('school.import.willUpdate', { count: job.summary.warningRows })}
               />
               <StatCard
-                label="Errors"
+                label={t('school.import.errors')}
                 value={job.summary.errorRows}
                 tone={job.summary.errorRows ? 'danger' : undefined}
               />
               <StatCard
-                label="New guardians"
+                label={t('school.import.newGuardians')}
                 value={job.summary.guardiansToCreate}
-                hint={`${job.summary.guardiansToLink} existing linked`}
+                hint={t('school.import.existingLinked', { count: job.summary.guardiansToLink })}
               />
             </div>
             <div className="mt-4 flex items-center justify-between">
               <Checkbox
-                label="Show only rows with problems"
+                label={t('school.import.showOnlyRowsWith')}
                 checked={onlyProblems}
                 onChange={(e) => setOnlyProblems(e.target.checked)}
               />
             </div>
             <div className="mt-3">
               <DataTable
-                caption="Import rows"
+                caption={t('school.import.importRows')}
                 rows={rows.data}
                 loading={rows.isPending}
                 rowKey={(r) => String(r.rowNumber)}
-                empty={{ title: 'No problems found', description: 'Every row is ready to import.' }}
+                empty={{
+                  title: t('school.import.noProblemsFound'),
+                  description: t('school.import.allReady'),
+                }}
                 columns={[
-                  { key: 'n', header: 'Row', cell: (r) => r.rowNumber },
+                  { key: 'n', header: t('school.import.row'), cell: (r) => r.rowNumber },
                   {
                     key: 's',
-                    header: 'Status',
+                    header: t('school.import.status'),
                     cell: (r) => (
                       <Badge
                         tone={
@@ -183,20 +182,20 @@ export default function ImportPage() {
                   },
                   {
                     key: 'st',
-                    header: 'Student',
+                    header: t('school.import.student'),
                     cell: (r) =>
                       `${r.data.student_first_name ?? ''} ${r.data.student_last_name ?? ''}`,
                   },
                   {
                     key: 'g',
-                    header: 'Guardian',
+                    header: t('school.import.guardian'),
                     cell: (r) =>
                       `${r.data.guardian_full_name ?? ''} · ${r.data.guardian_phone ?? ''}`,
                     hideOnMobile: true,
                   },
                   {
                     key: 'm',
-                    header: 'Messages',
+                    header: t('school.import.messages'),
                     cell: (r) => (
                       <ul className="text-xs">
                         {r.messages.map((m, i) => (
@@ -216,12 +215,12 @@ export default function ImportPage() {
           </Card>
         )}
         {job && (
-          <Card title="3. Import">
+          <Card title={t('school.import.n3Import')}>
             {job.status === 'completed' ? (
               <div className="flex flex-wrap items-center gap-3">
-                <Banner tone="success">Import completed.</Banner>
+                <Banner tone="success">{t('school.import.importCompleted')}</Banner>
                 <Button onClick={() => router.push(`/t/${tenantId}/students`)}>
-                  View students
+                  {t('school.import.viewStudents')}
                 </Button>
               </div>
             ) : (
@@ -229,7 +228,7 @@ export default function ImportPage() {
                 {commit.error && <Banner tone="danger">{messageFor(commit.error)}</Banner>}
                 {job.summary.errorRows > 0 && (
                   <Checkbox
-                    label={`Skip the ${job.summary.errorRows} rows with errors and import the rest`}
+                    label={t('school.import.skipErrors', { count: job.summary.errorRows })}
                     checked={skipErrors}
                     onChange={(e) => setSkipErrors(e.target.checked)}
                   />
@@ -240,7 +239,9 @@ export default function ImportPage() {
                     disabled={job.summary.errorRows > 0 && !skipErrors}
                     onClick={() => commit.mutate()}
                   >
-                    Import {job.summary.totalRows - (skipErrors ? job.summary.errorRows : 0)} rows
+                    {t('school.import.importN', {
+                      count: job.summary.totalRows - (skipErrors ? job.summary.errorRows : 0),
+                    })}
                   </Button>
                 </div>
               </div>

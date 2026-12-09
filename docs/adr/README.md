@@ -25,3 +25,5 @@ A contract change that is not purely additive **must** have an ADR.
 | [0018](0018-mock-transport.md)                     | Mock transport — MSW handlers behind an injected fetch                       | Accepted                              |
 | [0019](0019-backend-implementation-conventions.md) | Backend implementation conventions (generated constants, UoW, RLS, logging)  | Accepted                              |
 | [0020](0020-phase3-mock-vs-real-gaps.md)           | Phase 3 bridge — mock vs real gaps                                           | Accepted (living)                     |
+| [0021](0021-school-sign-in-codes.md)               | Guardian sign-in with school codes instead of SMS                            | Proposed                              |
+| [0022](0022-languages.md)                          | Languages in every app, chosen per school and per person                     | Proposed                              |

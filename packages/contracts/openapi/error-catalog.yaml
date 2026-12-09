@@ -97,6 +97,13 @@ OTP_TEMPORARILY_UNAVAILABLE:
   }
 PHONE_NOT_SUPPORTED: { status: 422, description: Phone number country/prefix not supported. }
 
+SIGN_IN_METHOD_DISABLED:
+  { status: 409, description: This deployment uses another guardian sign-in method. }
+SIGN_IN_CODE_INVALID:
+  { status: 422, description: 'Sign-in code or number is wrong, expired, used or revoked.' }
+SIGN_IN_CODE_NEEDS_SUPPORT:
+  { status: 409, description: This account cannot be opened with this code; contact support. }
+
 DEVICE_ID_REQUIRED: { status: 400, description: X-Device-Id header missing. }
 DEVICE_REVOKED:
   { status: 401, description: This device was signed out (e.g. account moved to another device). }
@@ -202,6 +209,9 @@ INVITATION_ALREADY_USED: { status: 410, description: Invitation already redeemed
 INVITATION_REVOKED: { status: 410, description: Invitation revoked. }
 INVITATION_PHONE_MISMATCH:
   { status: 422, description: Phone number does not match the invited number. }
+INVITATION_ACCOUNT_EXISTS:
+  { status: 409, description: Sign in on your own phone first, then enter the invitation there. }
+INVITATION_NOT_APPROVED: { status: 409, description: The phone has not been approved yet. }
 NO_AVAILABLE_SEAT:
   { status: 422, description: No available additional-guardian seat; purchase one first. }
 SEAT_REASSIGNMENT_LIMIT:

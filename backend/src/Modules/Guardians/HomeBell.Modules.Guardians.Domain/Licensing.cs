@@ -149,7 +149,33 @@ public sealed class GuardianInvitation : Entity, ITenantOwned
 
     public Guid? RedeemedByUserId { get; private set; }
 
-    public string EffectiveState(DateTimeOffset now) => State == InvitationState.Pending && ExpiresAt <= now ? InvitationState.Expired : State;
+    /// <summary>Wrong phone numbers given with the right code; the fifth revokes the invitation.</summary>
+    public int WrongPhones { get; private set; }
+
+    public Guid? ClaimId { get; private set; }
+
+    /// <summary>Null when claimed from inside an account.</summary>
+    public string? ClaimTokenHash { get; private set; }
+
+    public Guid? ClaimInstallId { get; private set; }
+
+    public string? ClaimPlatform { get; private set; }
+
+    public string? ClaimModel { get; private set; }
+
+    public string? ClaimOsVersion { get; private set; }
+
+    public string? ClaimAppVersion { get; private set; }
+
+    public string? ClaimFullName { get; private set; }
+
+    public string? ClaimTermsVersion { get; private set; }
+
+    public DateTimeOffset? ClaimedAt { get; private set; }
+
+    public DateTimeOffset? ClaimCompletedAt { get; private set; }
+
+    public string EffectiveState(DateTimeOffset now) => State is InvitationState.Pending or InvitationState.AwaitingApproval && ExpiresAt <= now ? InvitationState.Expired : State;
 
     /// <summary>New code (the old one stops working) and a fresh expiry.</summary>
     public void Regenerate(string codeHash, DateTimeOffset at)
@@ -157,6 +183,9 @@ public sealed class GuardianInvitation : Entity, ITenantOwned
         CodeHash = codeHash;
         State = InvitationState.Pending;
         ExpiresAt = at + Lifetime;
+        WrongPhones = 0;
+        ClaimId = null;
+        ClaimTokenHash = null;
     }
 
     public void Redeem(Guid userId, DateTimeOffset at)
@@ -167,4 +196,24 @@ public sealed class GuardianInvitation : Entity, ITenantOwned
     }
 
     public void Revoke() => State = InvitationState.Revoked;
+
+    /// <summary>A phone used the code without OTP (ADR-0021); it waits for approval.</summary>
+    public void StartClaim(Guid claimId, string? tokenHash, Guid installId, string platform, string model, string osVersion, string appVersion,
+        string? fullName, string? termsVersion, DateTimeOffset at)
+    {
+        State = InvitationState.AwaitingApproval;
+        ClaimId = claimId;
+        ClaimTokenHash = tokenHash;
+        ClaimInstallId = installId;
+        ClaimPlatform = platform;
+        ClaimModel = model;
+        ClaimOsVersion = osVersion;
+        ClaimAppVersion = appVersion;
+        ClaimFullName = fullName;
+        ClaimTermsVersion = termsVersion;
+        ClaimedAt = at;
+        ClaimCompletedAt = null;
+    }
+
+    public void CompleteClaim(DateTimeOffset at) => ClaimCompletedAt = at;
 }

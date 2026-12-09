@@ -4,6 +4,7 @@ import { Spinner } from '@homebell/ui-web';
 import { Pairing } from '@/components/pairing';
 import { QueueBoard } from '@/components/queue-board';
 import { clearToken, loadToken, saveToken } from '@/lib/token-store';
+import { t } from '@homebell/copy';
 
 export default function DisplayHome() {
   const [token, setToken] = useState<string | null | undefined>(undefined);
@@ -21,7 +22,7 @@ export default function DisplayHome() {
   if (token === undefined) {
     return (
       <div className="flex h-dvh items-center justify-center bg-bg text-text">
-        <Spinner size={40} label="Starting…" />
+        <Spinner size={40} label={t('display.starting')} />
       </div>
     );
   }

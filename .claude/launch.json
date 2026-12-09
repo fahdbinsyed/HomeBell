@@ -36,6 +36,15 @@
       "env": {
         "NEXT_PUBLIC_HB_API_MODE": "real"
       }
+    },
+    {
+      "name": "web-display-real",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@homebell/web-display", "dev"],
+      "port": 3002,
+      "env": {
+        "NEXT_PUBLIC_HB_API_MODE": "real"
+      }
     }
   ]
 }

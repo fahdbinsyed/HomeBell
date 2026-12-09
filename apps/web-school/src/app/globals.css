@@ -3,3 +3,23 @@
 
 @source '../../../../packages/ui-web/src';
 @source '../../../../packages/web-core/src';
+
+/* Printed letters: a direct child of <body>, shown only on paper, instead of the page. */
+.hb-print {
+  display: none;
+}
+@media print {
+  body:has(> .hb-print) > :not(.hb-print) {
+    display: none !important;
+  }
+  .hb-print {
+    display: block;
+  }
+  .hb-letter {
+    break-inside: avoid;
+    break-after: page;
+  }
+  .hb-letter:last-child {
+    break-after: auto;
+  }
+}

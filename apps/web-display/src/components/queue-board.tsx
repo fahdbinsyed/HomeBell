@@ -3,8 +3,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { ApiError, unwrap } from '@homebell/api-client';
 import type { DisplayFeed, DisplayItem } from '@homebell/contracts';
 import { SequenceTracker, type ConnectionState } from '@homebell/client-services';
-import { errorMessage, formatTime } from '@homebell/copy';
-import { useApi } from '@homebell/web-core';
+import { errorMessage, formatTime, pickLanguage, setLanguage, t } from '@homebell/copy';
+import { useApi, useLanguage } from '@homebell/web-core';
 
 const HEARTBEAT_MS = 60_000;
 const POLL_MS = 5_000;
@@ -25,6 +25,12 @@ export function QueueBoard({
   const { client, createDisplayFeed } = useApi();
   const auth = useMemo(() => ({ Authorization: `Bearer ${token}` }), [token]);
   const [feed, setFeed] = useState<DisplayFeed | null>(null);
+  // The board's labels follow the school's default language (names are shown as entered).
+  useLanguage();
+  const schoolLanguage = feed?.settings.language;
+  useEffect(() => {
+    if (schoolLanguage) setLanguage(pickLanguage([schoolLanguage]));
+  }, [schoolLanguage]);
   const [blocked, setBlocked] = useState<string | null>(null);
   const [connection, setConnection] = useState<ConnectionState>('idle');
   const [now, setNow] = useState(() => new Date());
@@ -154,9 +160,9 @@ export function QueueBoard({
   if (blocked) {
     return (
       <main className="flex h-dvh flex-col items-center justify-center gap-4 bg-bg p-10 text-center text-text">
-        <h1 className="text-5xl font-semibold">Pickup display paused</h1>
+        <h1 className="text-5xl font-semibold">{t('display.paused')}</h1>
         <p className="max-w-3xl text-2xl text-text-muted">
-          {blocked} Please follow staff instructions.
+          {t('display.followStaff', { message: blocked })}
         </p>
       </main>
     );
@@ -178,28 +184,30 @@ export function QueueBoard({
         <div>
           <h1 className="text-4xl font-bold">{feed?.settings.schoolName ?? 'HomeBell'}</h1>
           <p className="text-xl text-text-muted">
-            Pickup queue{feed?.displayName ? ` · ${feed.displayName}` : ''}
+            {feed?.displayName
+              ? t('display.queueNamed', { name: feed.displayName })
+              : t('display.queue')}
           </p>
         </div>
         <div className="flex items-center gap-10">
-          <p className="text-right">
+          <p className="text-end">
             <span className="block text-5xl font-semibold tabular-nums">{waiting.length}</span>
-            <span className="text-lg text-text-muted">waiting</span>
+            <span className="text-lg text-text-muted">{t('display.waiting')}</span>
           </p>
-          <div className="text-right">
+          <div className="text-end">
             <p className="text-5xl font-semibold tabular-nums">{formatTime(now.toISOString())}</p>
             <p
               className={`text-lg ${connection === 'connected' ? 'text-success-fg' : 'text-warning-fg'}`}
               role="status"
             >
-              {connection === 'connected' ? '● Live' : '● Reconnecting…'}
+              {connection === 'connected' ? t('display.live') : t('display.reconnecting')}
             </p>
           </div>
         </div>
       </header>
       <GradeBoard rows={rows} now={now} followUpMs={followUpMs} />
       <footer className="border-t border-border px-10 py-3 text-base text-text-muted">
-        HomeBell · safer dismissal, smoother pickup
+        {t('display.footer')}
       </footer>
     </main>
   );
@@ -219,7 +227,7 @@ function buildRows(labels: string[], items: DisplayItem[]): Row[] {
   const map = new Map<string, DisplayItem[]>(labels.map((l) => [l, []]));
   const extra: string[] = [];
   for (const i of items) {
-    const key = i.classLabel ?? 'Other';
+    const key = i.classLabel ?? t('display.other');
     if (!map.has(key)) {
       map.set(key, []);
       extra.push(key);
@@ -293,18 +301,22 @@ function GradeBoard({ rows, now, followUpMs }: { rows: Row[]; now: Date; followU
   const renderRow = (r: Row, key: string) => (
     <section
       key={key}
-      aria-label={r.label ?? 'Requested'}
+      aria-label={r.label ?? t('display.requested')}
       className="grid grid-cols-[13rem_minmax(0,1fr)] items-start gap-6 border-b border-border px-10 py-4"
     >
       {r.label ? (
         <div>
           <h2 className="text-3xl font-bold text-info-fg">{r.label}</h2>
           <p className="text-lg tabular-nums text-text-muted">
-            {r.items.length ? `${r.items.length} waiting` : 'No requests'}
+            {r.items.length
+              ? t('display.rowWaiting', { count: r.items.length })
+              : t('display.noRequests')}
           </p>
         </div>
       ) : (
-        <p className="text-xl text-text-muted">{r.items.length} waiting</p>
+        <p className="text-xl text-text-muted">
+          {t('display.rowWaiting', { count: r.items.length })}
+        </p>
       )}
       <ul className="flex min-h-[2.5rem] flex-wrap items-center gap-x-4 gap-y-3">
         {r.items.map((i) => {
@@ -319,10 +331,11 @@ function GradeBoard({ rows, now, followUpMs }: { rows: Row[]; now: Date; followU
                   : 'border-border bg-surface text-text'
               }`}
             >
-              {i.displayName}
+              {/* A Latin name inside an Arabic board keeps its own order ("Mia L."). */}
+              <bdi>{i.displayName}</bdi>
               {overdue && (
-                <span className="ml-3 text-xl font-medium">
-                  {Math.floor(waitedMs / 60_000)} min
+                <span className="ms-3 text-xl font-medium">
+                  {t('display.minutes', { count: Math.floor(waitedMs / 60_000) })}
                 </span>
               )}
             </li>
@@ -355,11 +368,14 @@ function GradeBoard({ rows, now, followUpMs }: { rows: Row[]; now: Date; followU
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border px-10 py-3 text-xl">
           <p className={overdueCount ? 'font-medium text-warning-fg' : 'text-text-muted'}>
             {overdueCount > 0 &&
-              `${overdueCount} waiting more than ${Math.round(followUpMs / 60_000)} min — please follow up`}
+              t('display.overdue', {
+                count: overdueCount,
+                minutes: Math.round(followUpMs / 60_000),
+              })}
           </p>
           {pageCount > 1 && (
             <p className="tabular-nums text-text-muted" role="status">
-              Page {current + 1} of {pageCount}
+              {t('display.page', { page: current + 1, pages: pageCount })}
               {first && last ? ` · ${first === last ? first : `${first} – ${last}`}` : ''}
             </p>
           )}

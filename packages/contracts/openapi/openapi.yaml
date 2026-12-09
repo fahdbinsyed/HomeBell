@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: HomeBell API
-  version: 1.6.0
+  version: 1.10.0
   summary: Multi-tenant school pickup and dismissal platform.
   description: |
     HomeBell API v1 — the single source of truth for frontend and backend (ADR-0004).
@@ -297,6 +297,12 @@ paths:
                 $ref: './components/identity.yaml#/OtpChallenge'
         '400':
           $ref: './components/responses.yaml#/BadRequest'
+        '409':
+          description: SIGN_IN_METHOD_DISABLED.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/common.yaml#/Problem'
         '422':
           description: PHONE_NOT_SUPPORTED.
           content:
@@ -335,6 +341,12 @@ paths:
                 $ref: './components/identity.yaml#/OtpChallenge'
         '404':
           $ref: './components/responses.yaml#/NotFound'
+        '409':
+          description: SIGN_IN_METHOD_DISABLED.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/common.yaml#/Problem'
         '429':
           $ref: './components/responses.yaml#/TooManyRequests'
         '503':
@@ -368,6 +380,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: './components/common.yaml#/Problem'
+        '409':
+          description: SIGN_IN_METHOD_DISABLED.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/common.yaml#/Problem'
         '410':
           description: OTP_EXPIRED or OTP_ATTEMPTS_EXCEEDED.
           content:
@@ -386,6 +404,100 @@ paths:
             application/problem+json:
               schema:
                 $ref: './components/common.yaml#/Problem'
+  /v1/auth/guardian-sign-in-options:
+    get:
+      tags: [Auth]
+      operationId: guardianSignInOptions
+      summary: Guardian sign-in method of this deployment
+      security: []
+      responses:
+        '200':
+          description: Options.
+          content:
+            application/json:
+              schema:
+                $ref: './components/identity.yaml#/GuardianSignInOptions'
+        '429':
+          $ref: './components/responses.yaml#/TooManyRequests'
+  /v1/auth/sign-in-codes/preview:
+    post:
+      tags: [Auth]
+      operationId: previewSignInCode
+      summary: Show the school of a code before confirming (does not use the code)
+      security: []
+      x-rate-limit: sign-in-code
+      parameters:
+        - $ref: './components/parameters.yaml#/DeviceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './components/identity.yaml#/SignInCodePreviewRequest'
+      responses:
+        '200':
+          description: Preview.
+          content:
+            application/json:
+              schema:
+                $ref: './components/identity.yaml#/SignInCodePreview'
+        '400':
+          $ref: './components/responses.yaml#/BadRequest'
+        '409':
+          description: SIGN_IN_METHOD_DISABLED.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/common.yaml#/Problem'
+        '422':
+          description: SIGN_IN_CODE_INVALID (the same answer for an unknown number and a wrong, expired, used or revoked code).
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/common.yaml#/Problem'
+        '429':
+          $ref: './components/responses.yaml#/TooManyRequests'
+  /v1/auth/sign-in-codes/redeem:
+    post:
+      tags: [Auth]
+      operationId: redeemSignInCode
+      summary: Use a code and sign in on this device
+      description: >-
+        Not replayed through Idempotency-Key: the response holds session tokens. Activates only the profile the code was
+        issued for, never profiles in other schools. A `desk` number and QR are one code; using one ends both.
+      security: []
+      x-rate-limit: sign-in-code
+      parameters:
+        - $ref: './components/parameters.yaml#/DeviceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './components/identity.yaml#/SignInCodeRedeemRequest'
+      responses:
+        '200':
+          description: Signed in, or `device_conflict` when the account is active on another device. Never `no_account`.
+          content:
+            application/json:
+              schema:
+                $ref: './components/identity.yaml#/OtpVerifyResult'
+        '400':
+          $ref: './components/responses.yaml#/BadRequest'
+        '409':
+          description: SIGN_IN_METHOD_DISABLED, or SIGN_IN_CODE_NEEDS_SUPPORT (only after the code was proven valid).
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/common.yaml#/Problem'
+        '422':
+          description: SIGN_IN_CODE_INVALID (the same answer for an unknown number and a wrong, expired, used or revoked code).
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/common.yaml#/Problem'
+        '429':
+          $ref: './components/responses.yaml#/TooManyRequests'
   /v1/auth/device-transfer:
     post:
       tags: [Auth]
@@ -504,6 +616,33 @@ paths:
                 $ref: './components/identity.yaml#/Me'
         '401':
           $ref: './components/responses.yaml#/Unauthorized'
+  /v1/auth/me/language:
+    patch:
+      tags: [Auth]
+      operationId: updateMyLanguage
+      summary: Set a school staff member's language
+      description: >-
+        Staff sessions only (guardians use `PATCH /v1/me/profile`; the owner panel is English only). The language
+        must be offered by this deployment (`LanguageCode`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './components/identity.yaml#/StaffLanguageUpdate'
+      responses:
+        '200':
+          description: Current user with the new language.
+          content:
+            application/json:
+              schema:
+                $ref: './components/identity.yaml#/Me'
+        '400':
+          $ref: './components/responses.yaml#/BadRequest'
+        '401':
+          $ref: './components/responses.yaml#/Unauthorized'
+        '403':
+          $ref: './components/responses.yaml#/Forbidden'
   /v1/auth/realtime-tickets:
     post:
       tags: [Auth]
@@ -562,6 +701,130 @@ paths:
                 $ref: './components/common.yaml#/Problem'
         '429':
           $ref: './components/responses.yaml#/TooManyRequests'
+  /v1/invitations/claims/status:
+    post:
+      tags: [Invitations]
+      operationId: invitationClaimStatus
+      summary: Has the claim been approved yet? (the token stays in the body)
+      security: []
+      x-rate-limit: claim-status
+      parameters:
+        - $ref: './components/parameters.yaml#/DeviceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './components/guardians.yaml#/InvitationClaimTokenRequest'
+      responses:
+        '200':
+          description: Claim state.
+          content:
+            application/json:
+              schema:
+                $ref: './components/guardians.yaml#/InvitationClaimState'
+        '400':
+          $ref: './components/responses.yaml#/BadRequest'
+        '409':
+          description: SIGN_IN_METHOD_DISABLED.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/common.yaml#/Problem'
+        '410':
+          description: INVITATION_EXPIRED or INVITATION_REVOKED (also for an unknown token).
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/common.yaml#/Problem'
+        '429':
+          $ref: './components/responses.yaml#/TooManyRequests'
+  /v1/invitations/claims/complete:
+    post:
+      tags: [Invitations]
+      operationId: completeInvitationClaim
+      summary: Sign in after the claim was approved
+      security: []
+      x-rate-limit: sign-in-code
+      parameters:
+        - $ref: './components/parameters.yaml#/DeviceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './components/guardians.yaml#/InvitationClaimTokenRequest'
+      responses:
+        '200':
+          description: Signed in, or `device_conflict`.
+          content:
+            application/json:
+              schema:
+                $ref: './components/identity.yaml#/OtpVerifyResult'
+        '400':
+          $ref: './components/responses.yaml#/BadRequest'
+        '409':
+          description: SIGN_IN_METHOD_DISABLED, INVITATION_NOT_APPROVED or INVITATION_ACCOUNT_EXISTS (checked again before a phone is let in).
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/common.yaml#/Problem'
+        '410':
+          description: INVITATION_EXPIRED, INVITATION_ALREADY_USED or INVITATION_REVOKED (also for an unknown token).
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/common.yaml#/Problem'
+        '429':
+          $ref: './components/responses.yaml#/TooManyRequests'
+  /v1/invitations/{invitationId}/claim:
+    post:
+      tags: [Invitations]
+      operationId: claimInvitation
+      summary: Claim an invitation without OTP; the primary guardian or the school then approves this phone
+      security: []
+      x-rate-limit: sign-in-code
+      parameters:
+        - name: invitationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: './components/parameters.yaml#/DeviceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './components/guardians.yaml#/InvitationClaimRequest'
+      responses:
+        '202':
+          description: Waiting for approval. No session yet.
+          content:
+            application/json:
+              schema:
+                $ref: './components/guardians.yaml#/InvitationClaimCreated'
+        '400':
+          $ref: './components/responses.yaml#/BadRequest'
+        '404':
+          $ref: './components/responses.yaml#/NotFound'
+        '409':
+          description: SIGN_IN_METHOD_DISABLED, or INVITATION_ACCOUNT_EXISTS (sign in first, then claim from inside the account).
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/common.yaml#/Problem'
+        '410':
+          $ref: './components/responses.yaml#/Gone'
+        '422':
+          description: INVITATION_PHONE_MISMATCH (5 wrong numbers revoke the invitation).
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/common.yaml#/Problem'
+        '429':
+          $ref: './components/responses.yaml#/TooManyRequests'
   /v1/invitations/{invitationId}/otp:
     post:
       tags: [Invitations]
@@ -592,6 +855,12 @@ paths:
                 $ref: './components/identity.yaml#/OtpChallenge'
         '404':
           $ref: './components/responses.yaml#/NotFound'
+        '409':
+          description: SIGN_IN_METHOD_DISABLED.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/common.yaml#/Problem'
         '410':
           $ref: './components/responses.yaml#/Gone'
         '422':
@@ -642,13 +911,18 @@ paths:
           $ref: './components/responses.yaml#/TooManyRequests'
 
         '409':
-          $ref: './components/responses.yaml#/Conflict'
+          description: SIGN_IN_METHOD_DISABLED, or another state conflict; see `code` (e.g. IDEMPOTENCY_IN_PROGRESS).
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/common.yaml#/Problem'
   # ───────────────────────────── Guardian self-service ─────────────────────────────
   /v1/me/profile:
     get:
       tags: [Guardian]
       operationId: getMyProfile
       summary: Guardian profile
+      description: Allowed for full sessions and for the limited `guardian.license_purchase` scope.
       parameters:
         - $ref: './components/parameters.yaml#/DeviceId'
       responses:
@@ -921,6 +1195,158 @@ paths:
           $ref: './components/responses.yaml#/Unauthorized'
         '403':
           $ref: './components/responses.yaml#/Forbidden'
+  /v1/me/sign-in-codes/redeem:
+    post:
+      tags: [Guardian]
+      operationId: addWithSignInCode
+      summary: Add a school to the signed-in account with a school code
+      description: >-
+        The code must belong to the signed-in account (same user and number). Full sessions only.
+      x-rate-limit: sign-in-code
+      parameters:
+        - $ref: './components/parameters.yaml#/DeviceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './components/identity.yaml#/SignInCodePreviewRequest'
+      responses:
+        '200':
+          description: Profile added.
+          content:
+            application/json:
+              schema:
+                $ref: './components/identity.yaml#/SignInCodeAdded'
+        '400':
+          $ref: './components/responses.yaml#/BadRequest'
+        '401':
+          $ref: './components/responses.yaml#/Unauthorized'
+        '403':
+          $ref: './components/responses.yaml#/Forbidden'
+        '409':
+          description: SIGN_IN_METHOD_DISABLED.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/common.yaml#/Problem'
+        '422':
+          description: SIGN_IN_CODE_INVALID (also for another person's code).
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/common.yaml#/Problem'
+        '429':
+          $ref: './components/responses.yaml#/TooManyRequests'
+  /v1/me/invitation-claims:
+    post:
+      tags: [Guardian]
+      operationId: claimInvitationFromAccount
+      summary: Claim an invitation from inside the invited account
+      x-rate-limit: sign-in-code
+      parameters:
+        - $ref: './components/parameters.yaml#/DeviceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './components/guardians.yaml#/InvitationLookupRequest'
+      responses:
+        '202':
+          description: Waiting for approval.
+          content:
+            application/json:
+              schema:
+                $ref: './components/guardians.yaml#/InvitationClaimState'
+        '400':
+          $ref: './components/responses.yaml#/BadRequest'
+        '401':
+          $ref: './components/responses.yaml#/Unauthorized'
+        '403':
+          $ref: './components/responses.yaml#/Forbidden'
+        '409':
+          description: SIGN_IN_METHOD_DISABLED.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/common.yaml#/Problem'
+        '404':
+          description: INVITATION_NOT_FOUND (also for another person's invitation).
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/common.yaml#/Problem'
+        '410':
+          $ref: './components/responses.yaml#/Gone'
+        '429':
+          $ref: './components/responses.yaml#/TooManyRequests'
+  /v1/me/device-move-codes:
+    post:
+      tags: [Guardian]
+      operationId: createDeviceMoveCode
+      summary: Show a QR on this phone that moves the account to a new phone
+      description: >-
+        The old phone starts the move, so nobody can send approval requests to it. Works for accounts in several schools.
+        The new phone uses the code like a desk QR and confirms the transfer. Full sessions only.
+      parameters:
+        - $ref: './components/parameters.yaml#/DeviceId'
+      responses:
+        '201':
+          description: Move code. Shown once; a new one cancels the old one.
+          content:
+            application/json:
+              schema:
+                $ref: './components/identity.yaml#/DeviceMoveCode'
+        '400':
+          $ref: './components/responses.yaml#/BadRequest'
+        '401':
+          $ref: './components/responses.yaml#/Unauthorized'
+        '403':
+          $ref: './components/responses.yaml#/Forbidden'
+        '409':
+          description: SIGN_IN_METHOD_DISABLED or DEVICE_TRANSFER_COOLDOWN (`meta.cooldownEndsAt`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/common.yaml#/Problem'
+        '429':
+          $ref: './components/responses.yaml#/TooManyRequests'
+  /v1/me/guardians/{guardianId}/phone-approval:
+    post:
+      tags: [GuardianLicensing]
+      operationId: decidePhoneApproval
+      summary: Approve or refuse the phone that claimed an invitation
+      parameters:
+        - $ref: './components/parameters.yaml#/GuardianIdPath'
+        - $ref: './components/parameters.yaml#/DeviceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './components/guardians.yaml#/PhoneApprovalRequest'
+      responses:
+        '200':
+          description: Decided.
+          content:
+            application/json:
+              schema:
+                $ref: './components/guardians.yaml#/AdditionalGuardian'
+        '400':
+          $ref: './components/responses.yaml#/BadRequest'
+        '401':
+          $ref: './components/responses.yaml#/Unauthorized'
+        '403':
+          $ref: './components/responses.yaml#/Forbidden'
+        '404':
+          $ref: './components/responses.yaml#/NotFound'
+        '409':
+          description: CONFLICT (no such claim is waiting) or INVITATION_ACCOUNT_EXISTS (checked again before a phone is let in).
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/common.yaml#/Problem'
   /v1/me/push-tokens:
     post:
       tags: [Guardian]
@@ -1147,6 +1573,29 @@ paths:
             application/json:
               schema:
                 $ref: './components/guardians.yaml#/AdditionalGuardianList'
+        '400':
+          $ref: './components/responses.yaml#/BadRequest'
+        '401':
+          $ref: './components/responses.yaml#/Unauthorized'
+        '403':
+          $ref: './components/responses.yaml#/Forbidden'
+  /v1/me/invitation-options:
+    get:
+      tags: [GuardianLicensing]
+      operationId: listMyInvitationOptions
+      summary: Schools and children the caller can invite an additional guardian for
+      description: >-
+        Schools where the caller is an active primary guardian. Allowed for full sessions and for the limited
+        `guardian.license_purchase` scope, which cannot read `/v1/me/children`.
+      parameters:
+        - $ref: './components/parameters.yaml#/DeviceId'
+      responses:
+        '200':
+          description: Invitation options.
+          content:
+            application/json:
+              schema:
+                $ref: './components/guardians.yaml#/InvitationOptions'
         '400':
           $ref: './components/responses.yaml#/BadRequest'
         '401':
@@ -2264,6 +2713,154 @@ paths:
             application/problem+json:
               schema:
                 $ref: './components/common.yaml#/Problem'
+  /v1/t/{tenantId}/sign-in-codes/batch:
+    post:
+      tags: [Guardians]
+      operationId: issueSignInCodesBatch
+      summary: Issue link codes for several guardians (printed letters)
+      description: >-
+        Permission `school.guardians.sign_in_codes`.
+      parameters:
+        - $ref: './components/parameters.yaml#/TenantId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './components/identity.yaml#/SignInCodeBatchRequest'
+      responses:
+        '201':
+          description: Codes. Shown once.
+          content:
+            application/json:
+              schema:
+                $ref: './components/identity.yaml#/SignInCodeBatchResult'
+        '400':
+          $ref: './components/responses.yaml#/BadRequest'
+        '403':
+          $ref: './components/responses.yaml#/Forbidden'
+        '404':
+          $ref: './components/responses.yaml#/NotFound'
+        '409':
+          description: SIGN_IN_METHOD_DISABLED.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/common.yaml#/Problem'
+  /v1/t/{tenantId}/guardians/{guardianId}/sign-in-codes:
+    get:
+      tags: [Guardians]
+      operationId: listSignInCodes
+      summary: A guardian's sign-in codes (newest first, no secrets) and any phone waiting for approval
+      parameters:
+        - $ref: './components/parameters.yaml#/TenantId'
+        - $ref: './components/parameters.yaml#/GuardianIdPath'
+      responses:
+        '200':
+          description: Codes.
+          content:
+            application/json:
+              schema:
+                $ref: './components/identity.yaml#/SignInCodeList'
+        '403':
+          $ref: './components/responses.yaml#/Forbidden'
+        '404':
+          $ref: './components/responses.yaml#/NotFound'
+    post:
+      tags: [Guardians]
+      operationId: issueSignInCode
+      summary: Issue a sign-in code (cancels open ones)
+      description: >-
+        Permission `school.guardians.sign_in_codes`. No Idempotency-Key: a retry issues a new code and cancels the old one, and
+        secrets are not kept for replay.
+      parameters:
+        - $ref: './components/parameters.yaml#/TenantId'
+        - $ref: './components/parameters.yaml#/GuardianIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './components/identity.yaml#/IssueSignInCodeRequest'
+      responses:
+        '201':
+          description: Code. The secret is shown once; only its hash is stored.
+          content:
+            application/json:
+              schema:
+                $ref: './components/identity.yaml#/SignInCodeCreated'
+        '400':
+          $ref: './components/responses.yaml#/BadRequest'
+        '403':
+          $ref: './components/responses.yaml#/Forbidden'
+        '404':
+          $ref: './components/responses.yaml#/NotFound'
+        '409':
+          description: SIGN_IN_METHOD_DISABLED, GUARDIAN_BLOCKED or GUARDIAN_DEACTIVATED, or CONFLICT (an additional guardian who has not been approved uses the invitation).
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/common.yaml#/Problem'
+  /v1/t/{tenantId}/guardians/{guardianId}/sign-in-codes/{codeId}/revoke:
+    post:
+      tags: [Guardians]
+      operationId: revokeSignInCode
+      summary: Revoke an open sign-in code
+      parameters:
+        - $ref: './components/parameters.yaml#/TenantId'
+        - $ref: './components/parameters.yaml#/GuardianIdPath'
+        - name: codeId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Revoked.
+          content:
+            application/json:
+              schema:
+                $ref: './components/identity.yaml#/SignInCode'
+        '403':
+          $ref: './components/responses.yaml#/Forbidden'
+        '404':
+          $ref: './components/responses.yaml#/NotFound'
+        '409':
+          description: CONFLICT (not open).
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/common.yaml#/Problem'
+  /v1/t/{tenantId}/guardians/{guardianId}/phone-approval:
+    post:
+      tags: [Guardians]
+      operationId: schoolDecidePhoneApproval
+      summary: Approve or refuse a claimed invitation for the school
+      parameters:
+        - $ref: './components/parameters.yaml#/TenantId'
+        - $ref: './components/parameters.yaml#/GuardianIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './components/guardians.yaml#/PhoneApprovalRequest'
+      responses:
+        '204':
+          $ref: './components/responses.yaml#/NoContent'
+        '400':
+          $ref: './components/responses.yaml#/BadRequest'
+        '403':
+          $ref: './components/responses.yaml#/Forbidden'
+        '404':
+          $ref: './components/responses.yaml#/NotFound'
+        '409':
+          description: CONFLICT (no such claim is waiting) or INVITATION_ACCOUNT_EXISTS (checked again before a phone is let in).
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/common.yaml#/Problem'
   /v1/t/{tenantId}/guardians/{guardianId}/send-welcome:
     post:
       tags: [Guardians]
@@ -2279,6 +2876,12 @@ paths:
           $ref: './components/responses.yaml#/Forbidden'
         '404':
           $ref: './components/responses.yaml#/NotFound'
+        '409':
+          description: SIGN_IN_METHOD_DISABLED (school codes replace the SMS; use the letter codes).
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/common.yaml#/Problem'
         '429':
           $ref: './components/responses.yaml#/TooManyRequests'
   /v1/t/{tenantId}/license-seats/grants:

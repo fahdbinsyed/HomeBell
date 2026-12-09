@@ -101,6 +101,11 @@ internal static class ImportEndpoints
             {
                 var cells = Csv.Split(lines[i]);
                 var data = Columns.ToDictionary(c => c, c => header.IndexOf(c) is var k and >= 0 && k < cells.Count && cells[k].Trim().Length > 0 ? cells[k].Trim() : null);
+                if (data["guardian_phone"] is { } typed)
+                {
+                    data["guardian_phone"] = Phone.AsciiDigits(typed); // spreadsheets typed on an Arabic keyboard
+                }
+
                 var messages = Required.Where(r => data[r] is null).Select(r => new FieldError(r, "required", $"{r} is required")).ToList();
                 if (data["guardian_phone"] is { } phone && !Phone.E164().IsMatch(phone))
                 {

@@ -6,7 +6,10 @@ public sealed record GuardianProfileInfo(Guid GuardianId, Guid TenantId, Guid Us
 public interface IGuardianProfileDirectory
 {
     /// <summary>Every profile of the user except additional guardians still awaiting invitation redemption.</summary>
-    Task<IReadOnlyList<GuardianProfileInfo>> ForUserAsync(Guid userId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<GuardianProfileInfo>> ForUserAsync(Guid userId, CancellationToken cancellationToken, bool includePending = false);
+
+    /// <summary>Has this person a profile, in any state, in another school? (the school-code cross-school rule, ADR-0021)</summary>
+    Task<bool> HasOtherProfilesAsync(Guid userId, Guid exceptTenantId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Activates all pending primary-guardian profiles of the user across tenants (ADR-0007 step 3) and

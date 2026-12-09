@@ -9,7 +9,7 @@
     "./tokens.css": "./tokens.css"
   },
   "scripts": {
-    "generate": "node scripts/build-css.ts",
+    "generate": "node scripts/build-css.ts && prettier --write tokens.css",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "devDependencies": {

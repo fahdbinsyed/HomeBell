@@ -3,11 +3,14 @@ import { useMutation } from '@tanstack/react-query';
 import { unwrap } from '@homebell/api-client';
 import { messageFor } from '@/services/api';
 import { useServices, useSession } from '@/services/session';
+import { useSignOutWithWarning } from '@/features/sign-in-code';
 import { Banner, Button, Card, Screen, Text } from '@/ui/components';
+import { t } from '@homebell/copy';
 
 export default function TermsScreen() {
   const { client } = useServices();
-  const { me, refreshMe, signOut } = useSession();
+  const { me, refreshMe } = useSession();
+  const signOut = useSignOutWithWarning();
   const accept = useMutation({
     mutationFn: () =>
       unwrap(
@@ -26,33 +29,26 @@ export default function TermsScreen() {
       footer={
         <Button
           testID="accept-terms"
-          title="I agree"
+          title={t('app.terms.agree')}
           loading={accept.isPending}
           onPress={() => accept.mutate()}
         />
       }
     >
-      <Text variant="title">Before you start</Text>
+      <Text variant="title" accessibilityRole="header">
+        {t('app.terms.title')}
+      </Text>
       {accept.error && <Banner tone="danger" message={messageFor(accept.error)} />}
       <Card>
-        <Text variant="label">How HomeBell works</Text>
-        <Text>
-          Your school uses HomeBell to coordinate dismissal. When you request pickup, the school
-          sees your request straight away. You confirm in the app once your child is with you.
-        </Text>
-        <Text>
-          HomeBell records requests and confirmations. It doesn’t verify who physically collects a
-          child — follow your school’s pickup rules.
-        </Text>
+        <Text variant="label">{t('app.terms.howTitle')}</Text>
+        <Text>{t('app.terms.how1')}</Text>
+        <Text>{t('app.terms.how2')}</Text>
       </Card>
       <Card>
-        <Text variant="label">Your data</Text>
-        <Text>
-          Your school controls your family’s data. HomeBell stores your name, phone number, pickup
-          activity and this phone’s identifier to keep your account secure.
-        </Text>
+        <Text variant="label">{t('app.terms.dataTitle')}</Text>
+        <Text>{t('app.terms.data')}</Text>
       </Card>
-      <Button title="Not now — sign out" variant="ghost" onPress={() => signOut()} />
+      <Button title={t('app.terms.notNow')} variant="ghost" onPress={() => signOut()} />
     </Screen>
   );
 }

@@ -16,6 +16,7 @@ import type {
   RefreshRequest,
   StaffInvitationAcceptRequest,
   StaffLoginRequest,
+  StaffLanguageUpdate,
   StaffLoginResult,
   TokenPair,
 } from '@homebell/contracts';
@@ -31,12 +32,15 @@ import {
   nextTransferAllowedAt,
   transferDto,
 } from '../mappers';
+import { languageError, notificationText } from '../languages';
 import { hasFeature } from '../rules/entitlements';
+import { requireMethod } from './sign-in-codes';
 import {
   body,
   fail,
   findSession,
   handle,
+  invalid,
   json,
   noContent,
   requireSession,
@@ -237,6 +241,8 @@ export function completeGuardianSignIn(
   request: Request,
   user: UserRecord,
   device: DeviceInfo,
+  /** OTP proves the number, so every school's pending profile activates. A school code does not. */
+  activateAll = true,
 ): OtpVerifyResult {
   const db = ctx.db;
   const deviceId = request.headers.get('X-Device-Id') ?? fail('DEVICE_ID_REQUIRED');
@@ -294,7 +300,7 @@ export function completeGuardianSignIn(
       data: { platform: device.platform, model: device.model },
     });
   }
-  const activated = activatePendingPrimaryProfiles(db, user.id);
+  const activated = activateAll ? activatePendingPrimaryProfiles(db, user.id) : [];
   const { session, tokens } = issueSession(ctx, request, user, 'guardian', { deviceId });
   return { outcome: 'authenticated', tokens, me: meDto(db, session), activatedProfiles: activated };
 }
@@ -510,7 +516,7 @@ export function authHandlers(ctx: MockContext) {
             platformRoles: inv.platformRoles,
             platformStatus: 'active',
             mfaEnabled: false,
-            locale: 'en',
+            locale: null,
             termsVersion: null,
             lastLoginAt: null,
           };
@@ -546,6 +552,7 @@ export function authHandlers(ctx: MockContext) {
       '*/v1/auth/otp/send',
       handle(async ({ request }) => {
         if (!request.headers.get('X-Device-Id')) return fail('DEVICE_ID_REQUIRED');
+        requireMethod(ctx, 'otp');
         const b = await body<OtpSendRequest>(request);
         return json(sendOtp(ctx, b.phone, b.purpose), 202);
       }),
@@ -554,6 +561,7 @@ export function authHandlers(ctx: MockContext) {
     http.post(
       '*/v1/auth/otp/resend',
       handle(async ({ request }) => {
+        requireMethod(ctx, 'otp');
         const b = await body<OtpResendRequest>(request);
         const c = db.state.otpChallenges.find(
           (x) => x.id === b.challengeId && x.status === 'pending',
@@ -583,6 +591,7 @@ export function authHandlers(ctx: MockContext) {
       '*/v1/auth/otp/verify',
       handle(async ({ request }) => {
         if (!request.headers.get('X-Device-Id')) return fail('DEVICE_ID_REQUIRED');
+        requireMethod(ctx, 'otp');
         const b = await body<OtpVerifyRequest>(request);
         const c = checkOtp(ctx, b.challengeId, b.code);
         const user = db.state.users.find((u) => u.phone === c.phone);
@@ -664,13 +673,12 @@ export function authHandlers(ctx: MockContext) {
           userId: p.userId,
           tenantId: null,
           type: 'device_transferred',
-          title: 'Account moved to this phone',
-          body: `Your HomeBell account is now active on ${p.device.model}. The previous phone was signed out.`,
+          ...notificationText(db, p.userId, null, 'deviceMoved', { device: p.device.model }),
           data: {},
           createdAt: db.nowIso(),
           readAt: null,
         });
-        activatePendingPrimaryProfiles(db, p.userId);
+        if (!ctx.scenario.flags?.schoolCodes) activatePendingPrimaryProfiles(db, p.userId);
         const { session, tokens } = issueSession(ctx, request, user, 'guardian', {
           deviceId: p.deviceId,
         });
@@ -743,6 +751,19 @@ export function authHandlers(ctx: MockContext) {
     http.get(
       '*/v1/auth/me',
       handle(({ request }) => json(meDto(db, requireSession(ctx, request)))),
+    ),
+    http.patch(
+      '*/v1/auth/me/language',
+      handle(async ({ request }) => {
+        const s = requireSession(ctx, request);
+        if (s.kind !== 'staff') return fail('FORBIDDEN');
+        const b = await body<StaffLanguageUpdate>(request);
+        const wrong = languageError(b.locale);
+        if (wrong) return invalid('locale', wrong);
+        db.user(s.userId)!.locale = b.locale;
+        db.touch();
+        return json(meDto(db, s));
+      }),
     ),
 
     http.post(

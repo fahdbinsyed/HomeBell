@@ -1,5 +1,6 @@
 using HomeBell.BuildingBlocks.Application;
 using HomeBell.BuildingBlocks.Domain.Contract;
+using HomeBell.BuildingBlocks.Domain.Localization;
 using HomeBell.Modules.Guardians.Contracts;
 using HomeBell.Modules.Identity.Domain;
 using HomeBell.Modules.Platform.Contracts;
@@ -16,11 +17,13 @@ public sealed class TermsOptions
 /// <summary>Session lifetimes (03-identity §2).</summary>
 internal static class SessionLifetimes
 {
-    public static (TimeSpan Absolute, TimeSpan? Sliding) For(string kind) => kind switch
+    public static readonly TimeSpan GuardianAbsolute = TimeSpan.FromDays(365);
+
+    public static (TimeSpan Absolute, TimeSpan? Sliding) For(string kind, bool schoolCodes = false) => kind switch
     {
         SessionKind.Staff => (TimeSpan.FromDays(7), TimeSpan.FromHours(12)),
         SessionKind.Platform => (TimeSpan.FromHours(8), null),
-        SessionKind.Guardian => (TimeSpan.FromDays(365), TimeSpan.FromDays(60)),
+        SessionKind.Guardian => (GuardianAbsolute, TimeSpan.FromDays(schoolCodes ? 120 : 60)), // a school code costs a visit: 120 covers a summer holiday
         SessionKind.Support => (TimeSpan.FromMinutes(30), null),
         _ => (TimeSpan.FromHours(1), null),
     };
@@ -31,6 +34,7 @@ public sealed class SessionService(
     IdentityDbContext db,
     IAccessTokenIssuer issuer,
     ISessionRevocationList revocations,
+    GuardianSignInSettings signIn,
     IAuditWriter audit,
     IClock clock)
 {
@@ -45,7 +49,7 @@ public sealed class SessionService(
     {
         ArgumentNullException.ThrowIfNull(user);
         var now = clock.UtcNow;
-        var (absolute, sliding) = SessionLifetimes.For(kind);
+        var (absolute, sliding) = SessionLifetimes.For(kind, signIn.SchoolCodes);
         var session = new Session(Guid.CreateVersion7(), user.Id, kind, scope, deviceInstallId, now, now + (absoluteOverride ?? absolute), sliding, supportTenantId);
         db.Sessions.Add(session);
         var refresh = IdentityCrypto.NewToken();
@@ -100,6 +104,13 @@ public sealed class SessionService(
 
         stored.MarkRotated(now);
         session.Touch(now);
+        // School codes: no yearly code round while the same registered phone is in use (plan 14, decision 7).
+        if (signIn.SchoolCodes && session.Kind == SessionKind.Guardian && session.Scope == SessionScope.Full && deviceHeader is not null
+            && await db.Devices.AnyAsync(d => d.UserId == user.Id && d.InstallId == session.DeviceId && d.State == DeviceState.Active, ct))
+        {
+            session.Renew(now + SessionLifetimes.GuardianAbsolute);
+        }
+
         var next = IdentityCrypto.NewToken();
         db.RefreshTokens.Add(new RefreshToken(Guid.CreateVersion7(), session.Id, IdentityCrypto.Sha256(next), now));
         try
@@ -159,6 +170,7 @@ public sealed class MeBuilder(
     IMembershipDirectory memberships,
     IGuardianProfileDirectory guardians,
     ITenantDirectory tenants,
+    ISchoolSettingsReader settings,
     TermsOptions terms)
 {
     public async Task<MeDto> BuildAsync(UserAccount user, Session session, CancellationToken ct)
@@ -171,17 +183,20 @@ public sealed class MeBuilder(
         var supportTenant = session.Kind == SessionKind.Support ? session.SupportTenantId : null;
         var tenantInfo = await tenants.GetManyAsync(staff.Select(m => m.TenantId).Concat(profiles.Select(p => p.TenantId))
             .Concat(supportTenant is { } st ? [st] : []).Distinct().ToList(), ct);
+        var langs = await LanguagesAsync(tenantInfo.Keys, ct);
         var membershipDtos = staff.Where(m => tenantInfo.ContainsKey(m.TenantId)).Select(m =>
         {
             var t = tenantInfo[m.TenantId];
-            return new TenantMembershipSummaryDto(m.MembershipId, m.TenantId, t.Name, t.Slug, m.Role, RolePermissions.ForSchoolRole(m.Role), t.State, t.OperationalMode, t.Timezone);
+            return new TenantMembershipSummaryDto(m.MembershipId, m.TenantId, t.Name, t.Slug, m.Role, RolePermissions.ForSchoolRole(m.Role), t.State, t.OperationalMode, t.Timezone,
+                langs[m.TenantId].Languages, langs[m.TenantId].DefaultLanguage);
         }).ToList();
         if (supportTenant is { } sid && tenantInfo.TryGetValue(sid, out var supported))
         {
             // A support session sees one school, read-only (same shape as the mock): the session id stands in
             // for the membership id and the permissions are the support read-only set.
             membershipDtos.Add(new TenantMembershipSummaryDto(session.Id, sid, supported.Name, supported.Slug, SchoolRole.SchoolReporting,
-                RolePermissions.ForSupportSession(), supported.State, supported.OperationalMode, supported.Timezone));
+                RolePermissions.ForSupportSession(), supported.State, supported.OperationalMode, supported.Timezone,
+                langs[sid].Languages, langs[sid].DefaultLanguage));
         }
 
         return new MeDto(
@@ -189,12 +204,13 @@ public sealed class MeBuilder(
             user.FullName,
             user.Email,
             user.Phone is null ? null : Phone.Mask(user.Phone),
+            user.Locale ?? Languages.Default,
             user.Locale,
             new MeSessionDto(session.Id, session.Kind, session.Scope, session.DeviceId, session.SupportTenantId),
             roles,
             RolePermissions.ForPlatformRoles(roles),
             membershipDtos,
-            profiles.Where(p => tenantInfo.ContainsKey(p.TenantId)).Select(p => ToSummary(p, tenantInfo[p.TenantId])).ToList(),
+            profiles.Where(p => tenantInfo.ContainsKey(p.TenantId)).Select(p => ToSummary(p, tenantInfo[p.TenantId], langs[p.TenantId])).ToList(),
             session.Kind == SessionKind.Guardian && user.TermsVersion != terms.CurrentVersion,
             terms.CurrentVersion);
     }
@@ -203,9 +219,22 @@ public sealed class MeBuilder(
     {
         ArgumentNullException.ThrowIfNull(profiles);
         var info = await tenants.GetManyAsync(profiles.Select(p => p.TenantId).Distinct().ToList(), ct);
-        return profiles.Where(p => info.ContainsKey(p.TenantId)).Select(p => ToSummary(p, info[p.TenantId])).ToList();
+        var langs = await LanguagesAsync(info.Keys, ct);
+        return profiles.Where(p => info.ContainsKey(p.TenantId)).Select(p => ToSummary(p, info[p.TenantId], langs[p.TenantId])).ToList();
     }
 
-    private static GuardianProfileSummaryDto ToSummary(GuardianProfileInfo p, TenantInfo t) =>
-        new(p.GuardianId, p.TenantId, t.Name, p.Kind, p.State, t.OperationalMode, p.ValidUntil);
+    private static GuardianProfileSummaryDto ToSummary(GuardianProfileInfo p, TenantInfo t, SchoolSettingsInfo s) =>
+        new(p.GuardianId, p.TenantId, t.Name, p.Kind, p.State, t.OperationalMode, p.ValidUntil, s.Languages, s.DefaultLanguage);
+
+    /// <summary>Each school's languages, so apps offer only those (ADR-0022).</summary>
+    private async Task<Dictionary<Guid, SchoolSettingsInfo>> LanguagesAsync(IEnumerable<Guid> tenantIds, CancellationToken ct)
+    {
+        var result = new Dictionary<Guid, SchoolSettingsInfo>();
+        foreach (var id in tenantIds)
+        {
+            result[id] = await settings.GetAsync(id, ct);
+        }
+
+        return result;
+    }
 }

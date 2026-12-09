@@ -227,6 +227,14 @@ Me:
     locale:
       type: string
       example: en
+      description: The person's chosen language, else `en`. Apps pick the language to show with `preferredLocale`.
+    preferredLocale:
+      description: >-
+        The language the person chose, or null when they never chose one: then each school's `defaultLanguage`
+        applies (notifications follow the same rule).
+      oneOf:
+        - $ref: './common.yaml#/LanguageCode'
+        - type: 'null'
     session:
       type: object
       required: [id, kind, scope]
@@ -288,6 +296,13 @@ TenantMembershipSummary:
       $ref: './enums.yaml#/OperationalMode'
     timezone:
       $ref: './common.yaml#/IanaTimezone'
+    languages:
+      type: array
+      items:
+        $ref: './common.yaml#/LanguageCode'
+      description: Languages the school turned on (TenantSettings.languages). Always returned by the server.
+    defaultLanguage:
+      $ref: './common.yaml#/LanguageCode'
 GuardianProfileSummary:
   type: object
   required: [guardianId, tenantId, tenantName, kind, state, operationalMode]
@@ -307,6 +322,13 @@ GuardianProfileSummary:
     validUntil:
       type: [string, 'null']
       format: date-time
+    languages:
+      type: array
+      items:
+        $ref: './common.yaml#/LanguageCode'
+      description: Languages the school turned on (TenantSettings.languages). Always returned by the server.
+    defaultLanguage:
+      $ref: './common.yaml#/LanguageCode'
 
 DeviceInfo:
   type: object
@@ -382,6 +404,177 @@ OtpVerifyRequest:
       pattern: '^\d{6}$'
     device:
       $ref: '#/DeviceInfo'
+GuardianSignInOptions:
+  type: object
+  required: [method]
+  properties:
+    method:
+      $ref: './enums.yaml#/GuardianSignInMethod'
+SignInCodeProof:
+  type: string
+  enum: [qr, number, code]
+  description: qr = secret from a scanned QR; number = 8-digit desk number; code = 10-character link or letter code.
+SignInCodePreviewRequest:
+  type: object
+  required: [proof, secret]
+  properties:
+    proof:
+      $ref: '#/SignInCodeProof'
+    secret:
+      type: string
+      minLength: 8
+      maxLength: 64
+    phone:
+      description: Required for `number` and, when redeeming, for `code`. Ignored for `qr` and inside an account.
+      oneOf:
+        - $ref: './common.yaml#/PhoneE164'
+        - type: 'null'
+SignInCodePreview:
+  type: object
+  required: [purpose, phoneRequired, expiresAt]
+  properties:
+    purpose:
+      type: string
+      enum: [sign_in, device_move]
+    tenantName:
+      type: [string, 'null']
+      description: Null for a device move. Never a child's name.
+    phoneRequired:
+      type: boolean
+    expiresAt:
+      $ref: './common.yaml#/Timestamp'
+SignInCodeRedeemRequest:
+  type: object
+  required: [proof, secret, device]
+  properties:
+    proof:
+      $ref: '#/SignInCodeProof'
+    secret:
+      type: string
+      minLength: 8
+      maxLength: 64
+    phone:
+      description: Required for `number` and `code`; ignored for `qr`.
+      oneOf:
+        - $ref: './common.yaml#/PhoneE164'
+        - type: 'null'
+    device:
+      $ref: '#/DeviceInfo'
+SignInCodeAdded:
+  type: object
+  required: [activatedProfiles]
+  properties:
+    activatedProfiles:
+      type: array
+      items:
+        $ref: '#/GuardianProfileSummary'
+DeviceMoveCode:
+  type: object
+  required: [url, expiresAt]
+  properties:
+    url:
+      type: string
+      format: uri
+      description: Content of the QR. The secret is after `#`, so it never reaches a web server.
+    expiresAt:
+      $ref: './common.yaml#/Timestamp'
+IssueSignInCodeRequest:
+  type: object
+  required: [kind]
+  properties:
+    kind:
+      $ref: './enums.yaml#/SignInCodeKind'
+SignInCode:
+  type: object
+  required: [id, kind, state, createdAt, createdBy, expiresAt]
+  properties:
+    id:
+      $ref: './common.yaml#/Uuid'
+    kind:
+      $ref: './enums.yaml#/SignInCodeKind'
+    state:
+      $ref: './enums.yaml#/SignInCodeState'
+    createdAt:
+      $ref: './common.yaml#/Timestamp'
+    createdBy:
+      type: string
+      description: Display name of the staff member.
+    expiresAt:
+      $ref: './common.yaml#/Timestamp'
+    usedAt:
+      type: [string, 'null']
+      format: date-time
+    usedOnModel:
+      type: [string, 'null']
+      description: Model of the phone that used it.
+SignInCodeCreated:
+  type: object
+  required: [signInCode, url]
+  properties:
+    signInCode:
+      $ref: '#/SignInCode'
+    url:
+      type: string
+      format: uri
+      description: QR content or link. The secret is after `#`, so it never reaches a web server.
+    number:
+      type: [string, 'null']
+      pattern: '^\d{8}$'
+      description: '`desk` only.'
+    code:
+      type: [string, 'null']
+      pattern: '^[0-9A-HJKMNP-TV-Z]{10}$'
+      description: '`link` only.'
+    cooldownEndsAt:
+      type: [string, 'null']
+      format: date-time
+      description: >-
+        Set when a new phone would have to wait. If it is a new phone, also create a cooldown override
+        (`…/cooldown-overrides`).
+SignInCodeList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/SignInCode'
+    claim:
+      oneOf:
+        - $ref: './guardians.yaml#/InvitationClaim'
+        - type: 'null'
+SignInCodeBatchRequest:
+  type: object
+  required: [guardianIds]
+  properties:
+    guardianIds:
+      type: array
+      minItems: 1
+      maxItems: 100
+      uniqueItems: true
+      items:
+        $ref: './common.yaml#/Uuid'
+SignInCodeBatchResult:
+  type: object
+  required: [items, skipped]
+  properties:
+    items:
+      type: array
+      items:
+        type: object
+        required: [guardianId, fullName, created]
+        properties:
+          guardianId:
+            $ref: './common.yaml#/Uuid'
+          fullName:
+            type: string
+          created:
+            $ref: '#/SignInCodeCreated'
+    skipped:
+      type: array
+      description: Unknown guardians, and those a code cannot be issued for.
+      items:
+        $ref: './common.yaml#/Uuid'
 OtpVerifyResult:
   oneOf:
     - $ref: '#/OtpVerifyAuthenticated'
@@ -432,7 +625,7 @@ DeviceConflict:
   properties:
     conflictToken:
       type: string
-      description: Single use, 5 min. Proves OTP was completed on the new device.
+      description: Single use, 5 min. Proves an OTP or a school code was completed on the new device.
     expiresAt:
       $ref: './common.yaml#/Timestamp'
     activeDevice:
@@ -574,8 +767,13 @@ GuardianProfileUpdate:
     fullName:
       $ref: './common.yaml#/PersonName'
     locale:
-      type: string
-      maxLength: 10
+      $ref: './common.yaml#/LanguageCode'
+StaffLanguageUpdate:
+  type: object
+  required: [locale]
+  properties:
+    locale:
+      $ref: './common.yaml#/LanguageCode'
 PushTokenRegistration:
   type: object
   required: [provider, token]

@@ -933,7 +933,7 @@ export function platformHandlers(ctx: MockContext) {
           platformRoles: b.roles,
           platformStatus: 'invited' as const,
           mfaEnabled: false,
-          locale: 'en',
+          locale: null,
           termsVersion: null,
           lastLoginAt: null,
         };

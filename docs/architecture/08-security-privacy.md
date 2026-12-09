@@ -23,6 +23,8 @@
 | `otp-send`          | phone + IP + device | see 03-identity (OTP table) |
 | `auth`              | IP                  | 20 / min                    |
 | `invitation-lookup` | IP + device         | 10 / 10 min                 |
+| `sign-in-code`      | IP + device; and IP | 10 / 10 min; 300 / 10 min   |
+| `claim-status`      | IP + device; and IP | 6 / min; shares the IP cap  |
 | `pairing`           | IP                  | 10 / 10 min                 |
 | `guardian-write`    | user                | 30 / min                    |
 | `staff-default`     | user                | 300 / min                   |

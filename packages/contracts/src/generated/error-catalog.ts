@@ -136,6 +136,21 @@ export const ERROR_CATALOG = {
     description: 'Phone number country/prefix not supported.',
     meta: [],
   },
+  SIGN_IN_METHOD_DISABLED: {
+    status: 409,
+    description: 'This deployment uses another guardian sign-in method.',
+    meta: [],
+  },
+  SIGN_IN_CODE_INVALID: {
+    status: 422,
+    description: 'Sign-in code or number is wrong, expired, used or revoked.',
+    meta: [],
+  },
+  SIGN_IN_CODE_NEEDS_SUPPORT: {
+    status: 409,
+    description: 'This account cannot be opened with this code; contact support.',
+    meta: [],
+  },
   DEVICE_ID_REQUIRED: { status: 400, description: 'X-Device-Id header missing.', meta: [] },
   DEVICE_REVOKED: {
     status: 401,
@@ -281,6 +296,16 @@ export const ERROR_CATALOG = {
   INVITATION_PHONE_MISMATCH: {
     status: 422,
     description: 'Phone number does not match the invited number.',
+    meta: [],
+  },
+  INVITATION_ACCOUNT_EXISTS: {
+    status: 409,
+    description: 'Sign in on your own phone first',
+    meta: [],
+  },
+  INVITATION_NOT_APPROVED: {
+    status: 409,
+    description: 'The phone has not been approved yet.',
     meta: [],
   },
   NO_AVAILABLE_SEAT: {

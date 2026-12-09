@@ -79,11 +79,11 @@ internal sealed class PickupEngine(
     }
 
     /// <summary>In-app notification to every guardian linked to the child who can still use the app.</summary>
-    public async Task NotifyGuardiansAsync(PickupRequest p, string type, string title, string body, CancellationToken ct)
+    public async Task NotifyGuardiansAsync(PickupRequest p, string type, NotificationText text, CancellationToken ct)
     {
         foreach (var userId in await AudienceAsync(p, ct))
         {
-            await notifier.NotifyAsync(userId, p.TenantId, type, title, body, new Dictionary<string, string> { ["pickupRequestId"] = p.Id.ToString() }, ct);
+            await notifier.NotifyAsync(userId, p.TenantId, type, text, new Dictionary<string, string> { ["pickupRequestId"] = p.Id.ToString() }, ct);
         }
     }
 

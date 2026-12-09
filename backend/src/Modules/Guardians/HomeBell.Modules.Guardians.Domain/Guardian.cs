@@ -158,6 +158,16 @@ public sealed class Guardian : AggregateRoot, ITenantOwned
         UpdatedAt = at;
     }
 
+    /// <summary>School codes: a new number is not proven, so the profile waits for its own code again.</summary>
+    public void RequireActivation(DateTimeOffset at)
+    {
+        ActivatedAt = null;
+        if (State == GuardianState.Active)
+        {
+            SetState(GuardianState.PendingActivation, null, at);
+        }
+    }
+
     private void SetState(string state, string? reason, DateTimeOffset at)
     {
         State = state;

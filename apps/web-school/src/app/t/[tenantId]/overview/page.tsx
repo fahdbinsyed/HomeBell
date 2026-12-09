@@ -1,7 +1,7 @@
 'use client';
 import { useQuery } from '@tanstack/react-query';
 import { unwrap } from '@homebell/api-client';
-import { formatDate, formatTime } from '@homebell/copy';
+import { formatDate, formatTime, t } from '@homebell/copy';
 import {
   Button,
   Card,
@@ -36,94 +36,110 @@ export default function OverviewPage() {
   return (
     <>
       <PageHeader
-        title={`Good ${new Date().getHours() < 12 ? 'morning' : 'afternoon'}, ${membership.tenantName}`}
-        description={`Dismissal for ${formatDate(o.queueDate, { dateStyle: 'full' })}`}
+        title={t(
+          new Date().getHours() < 12 ? 'school.overview.morning' : 'school.overview.afternoon',
+          { school: membership.tenantName },
+        )}
+        description={t('school.overview.dismissalFor', {
+          date: formatDate(o.queueDate, { dateStyle: 'full' }),
+        })}
         badge={<ConnectionPill state={live.connection} />}
         actions={
           can('school.queue.read') && (
             <Link
               href={`/t/${tenantId}/queue`}
-              className="inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-text hover:bg-primary-hover"
+              className="inline-flex h-[42px] items-center rounded-md bg-primary px-4 text-sm font-bold text-primary-text hover:bg-primary-hover"
             >
-              Open live queue
+              {t('school.overview.openQueue')}
             </Link>
           )
         }
       />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          label="Requests today"
+          label={t('school.overview.requestsToday')}
           value={o.requests.total}
-          hint={`${o.requests.requested} waiting · ${o.requests.sentOut} sent out`}
+          hint={t('school.overview.waitingSent', {
+            waiting: o.requests.requested,
+            sent: o.requests.sentOut,
+          })}
         />
         <StatCard
-          label="Completed pickups"
+          label={t('school.overview.completed')}
           value={o.requests.acknowledged}
           hint={
-            o.medianMinutesToAcknowledge !== null
-              ? `Median ${o.medianMinutesToAcknowledge} min to confirm`
+            o.medianMinutesToAcknowledge != null
+              ? t('school.overview.median', { minutes: o.medianMinutesToAcknowledge })
               : undefined
           }
           tone="success"
         />
         <StatCard
-          label="Unresolved acknowledgments"
+          label={t('school.overview.unresolved')}
           value={o.unresolved}
           tone={o.unresolved ? 'danger' : undefined}
-          hint={`${o.requests.exception} need follow-up`}
+          hint={t('school.overview.followUp', { count: o.requests.exception })}
         />
         <StatCard
-          label="Display screens online"
-          value={`${o.displays.online} / ${o.displays.total}`}
+          label={t('school.overview.displaysOnline')}
+          value={t('school.overview.ofTotal', { n: o.displays.online, total: o.displays.total })}
           tone={o.displays.total && o.displays.online < o.displays.total ? 'warning' : undefined}
         />
       </div>
       <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          label="Active students"
+          label={t('school.overview.activeStudents')}
           value={o.students.active}
-          hint={`${o.students.onHold} on hold · ${o.students.inactive} inactive`}
+          hint={t('school.overview.studentsHint', {
+            onHold: o.students.onHold,
+            inactive: o.students.inactive,
+          })}
         />
         <StatCard
-          label="Active guardians"
+          label={t('school.overview.activeGuardians')}
           value={o.guardians.active}
-          hint={`${o.guardians.additionalActive} additional · ${o.guardians.pendingActivation} not activated`}
+          hint={t('school.overview.guardiansHint', {
+            additional: o.guardians.additionalActive,
+            pending: o.guardians.pendingActivation,
+          })}
         />
         <StatCard
-          label="Blocked guardians"
+          label={t('school.overview.blockedGuardians')}
           value={o.guardians.blocked}
           tone={o.guardians.blocked ? 'warning' : undefined}
-          hint={`${o.guardians.deactivated} deactivated`}
+          hint={t('school.overview.deactivated', { count: o.guardians.deactivated })}
         />
         <StatCard
-          label="Device transfers (7 days)"
+          label={t('school.overview.transfers')}
           value={o.deviceTransfersLast7Days}
           tone={o.suspiciousTransfersLast7Days ? 'danger' : undefined}
-          hint={`${o.suspiciousTransfersLast7Days} suspicious`}
+          hint={t('school.overview.suspicious', { count: o.suspiciousTransfersLast7Days ?? 0 })}
         />
       </div>
       <div className="mt-6">
         <Card
-          title="Latest activity"
+          title={t('school.overview.latest')}
           actions={
             <Button size="sm" variant="ghost" onClick={() => live.refresh()}>
-              Refresh
+              {t('school.overview.refresh')}
             </Button>
           }
           padded={false}
         >
           {recent.length === 0 ? (
-            <p className="p-5 text-sm text-text-muted">No requests yet today.</p>
+            <p className="p-5 text-sm text-text-muted">{t('school.overview.noRequests')}</p>
           ) : (
-            <ul className="divide-y divide-border">
+            <ul className="divide-y divide-line">
               {recent.map((i) => (
-                <li key={i.id} className="flex items-center justify-between gap-3 px-5 py-3">
+                <li key={i.id} className="flex items-center justify-between gap-3 px-[18px] py-3">
                   <div className="min-w-0">
                     <p className="truncate font-medium">
-                      {i.student.firstName} {i.student.lastName}
+                      <bdi>
+                        {i.student.firstName} {i.student.lastName}
+                      </bdi>
                     </p>
                     <p className="truncate text-xs text-text-muted">
-                      {i.student.className} · {i.guardian.fullName}
+                      <bdi>{i.student.className}</bdi> · <bdi>{i.guardian.fullName}</bdi>
                     </p>
                   </div>
                   <div className="flex items-center gap-3">

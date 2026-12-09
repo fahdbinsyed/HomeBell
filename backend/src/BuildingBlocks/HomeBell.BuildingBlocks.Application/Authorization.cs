@@ -16,7 +16,7 @@ public static class RolePermissions
         [
             P.SchoolSettingsRead, P.SchoolSettingsWrite, P.SchoolStaffManage, P.SchoolStudentsRead,
             P.SchoolStudentsWrite, P.SchoolImportsWrite, P.SchoolGuardiansRead, P.SchoolGuardiansWrite,
-            P.SchoolGuardiansBlock, P.SchoolDevicesOverride, P.SchoolDisplaysManage, P.SchoolQueueRead,
+            P.SchoolGuardiansBlock, P.SchoolGuardiansSignInCodes, P.SchoolDevicesOverride, P.SchoolDisplaysManage, P.SchoolQueueRead,
             P.SchoolQueueDispatch, P.SchoolQueueResolve, P.SchoolReportsRead, P.SchoolReportsExport,
             P.SchoolAuditRead, P.SchoolSubscriptionRead,
         ],
@@ -74,8 +74,13 @@ public static class RolePermissions
 
 public static partial class Phone
 {
-    [GeneratedRegex(@"^\+[1-9]\d{6,14}$")]
+    /// <summary>ASCII digits only: .NET's <c>\d</c> also matches Arabic and other digits.</summary>
+    [GeneratedRegex(@"^\+[1-9][0-9]{6,14}$")]
     public static partial Regex E164();
+
+    /// <summary>Arabic, Persian, Devanagari and Tamil keyboard digits → 0–9; other characters are kept.</summary>
+    public static string AsciiDigits(string text) =>
+        string.Concat(text.Select(c => char.IsDigit(c) && c > '9' ? (char)('0' + (int)char.GetNumericValue(c)) : c));
 
     /// <summary>"+15550100001" → "+1•••••0001" (country code + last 4; docs/architecture/08 §5).</summary>
     public static string Mask(string e164)

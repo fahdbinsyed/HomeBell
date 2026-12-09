@@ -88,6 +88,12 @@ public sealed record SchoolSettingsInfo(IReadOnlyList<DismissalWindowInfo> Windo
     public bool DisplayShowSection { get; init; }
 
     public string DisplayTheme { get; init; } = "auto";
+
+    /// <summary>Languages the school turned on (language codes, ADR-0022); never empty.</summary>
+    public IReadOnlyList<string> Languages { get; init; } = ["en"];
+
+    /// <summary>The school's default language; one of <see cref="Languages"/>.</summary>
+    public string DefaultLanguage { get; init; } = "en";
 }
 
 public interface ISchoolSettingsReader

@@ -4,6 +4,8 @@ import { unwrap } from '@homebell/api-client';
 import { Card, LoadingState, PageHeader, useLink } from '@homebell/ui-web';
 import { useApi } from '@homebell/web-core';
 import { schoolKey, useSchool } from '@/lib/school';
+import { useSignInMethod } from '@/lib/sign-in-codes';
+import { t } from '@homebell/copy';
 
 interface Step {
   done: boolean;
@@ -17,6 +19,7 @@ export default function OnboardingPage() {
   const { tenantId, has } = useSchool();
   const { client } = useApi();
   const Link = useLink();
+  const method = useSignInMethod();
   const path = { tenantId };
   const q = useQuery({
     queryKey: schoolKey(tenantId, 'onboarding'),
@@ -38,57 +41,60 @@ export default function OnboardingPage() {
   const steps: Step[] = [
     {
       done: classes.items.length > 0,
-      title: 'Add classes and sections',
-      body: 'Classes group students on the queue and screens.',
+      title: t('school.onboarding.classes.title'),
+      body: t('school.onboarding.classes.body'),
       href: `${base}/settings`,
-      cta: 'Manage classes',
+      cta: t('school.onboarding.classes.cta'),
     },
     {
       done: overview.students.active > 0,
-      title: 'Import students and primary guardians',
-      body: 'Upload a CSV with each student and their primary guardian’s mobile number.',
+      title: t('school.onboarding.students.title'),
+      body: t('school.onboarding.students.body'),
       href: `${base}/students/import`,
-      cta: 'Import CSV',
+      cta: t('school.onboarding.students.cta'),
     },
     {
       done: settings.dismissal.windows.length > 0,
-      title: 'Set dismissal windows',
-      body: 'When guardians may request pickup.',
+      title: t('school.onboarding.windows.title'),
+      body: t('school.onboarding.windows.body'),
       href: `${base}/settings`,
-      cta: 'Open settings',
+      cta: t('school.onboarding.windows.cta'),
     },
     {
       done: staff.members.length + staff.pendingInvitations.length > 1,
-      title: 'Invite your dismissal team',
-      body: 'Dispatchers and front-desk staff run the live queue.',
+      title: t('school.onboarding.team.title'),
+      body: t('school.onboarding.team.body'),
       href: `${base}/staff`,
-      cta: 'Invite staff',
+      cta: t('school.onboarding.team.cta'),
     },
     ...(has('dismissal.display')
       ? [
           {
             done: displays.items.some((d) => d.state === 'active'),
-            title: 'Pair a display screen',
-            body: 'Show the queue on a TV in the car line or lobby.',
+            title: t('school.onboarding.display.title'),
+            body: t('school.onboarding.display.body'),
             href: `${base}/displays`,
-            cta: 'Pair a screen',
+            cta: t('school.onboarding.display.cta'),
           },
         ]
       : []),
     {
       done: totalGuardians > 0 && overview.guardians.active / totalGuardians >= 0.5,
-      title: 'Get guardians onto the app',
-      body: `${overview.guardians.active} of ${totalGuardians} primary guardians have activated the HomeBell app (Android & iPhone) by verifying their phone.`,
+      title: t('school.onboarding.appTitle'),
+      body: t(
+        method === 'school_code' ? 'school.onboarding.appBodyCode' : 'school.onboarding.appBody',
+        { active: overview.guardians.active, total: totalGuardians },
+      ),
       href: `${base}/guardians`,
-      cta: 'View guardians',
+      cta: t('school.onboarding.appCta'),
     },
   ];
   const done = steps.filter((s) => s.done).length;
   return (
     <>
       <PageHeader
-        title="Setup checklist"
-        description={`${done} of ${steps.length} steps complete.`}
+        title={t('school.onboarding.title')}
+        description={t('school.onboarding.progress', { done, total: steps.length })}
       />
       <div
         className="mb-6 h-2 rounded-full bg-surface-muted"
@@ -96,7 +102,7 @@ export default function OnboardingPage() {
         aria-valuenow={done}
         aria-valuemin={0}
         aria-valuemax={steps.length}
-        aria-label="Setup progress"
+        aria-label={t('school.onboarding.progressLabel')}
       >
         <div
           className="h-2 rounded-full bg-success-fg"
@@ -118,7 +124,10 @@ export default function OnboardingPage() {
                   <div>
                     <p className="font-medium">
                       {s.title}
-                      <span className="sr-only">{s.done ? ' (done)' : ' (to do)'}</span>
+                      <span className="sr-only">
+                        {' '}
+                        {s.done ? t('school.onboarding.done') : t('school.onboarding.todo')}
+                      </span>
                     </p>
                     <p className="text-sm text-text-muted">{s.body}</p>
                   </div>

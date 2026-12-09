@@ -186,6 +186,8 @@ public sealed class DeviceTransferTests(ApiFactory factory)
         second.BearerToken = tokens["accessToken"].GetString();
         var me = await second.GetAsync("/v1/auth/me");
         Assert.Equal("guardian.license_purchase", me["session"].GetProperty("scope").GetString());
+        Assert.Equal(200, (await second.GetAsync("/v1/me/profile")).Status);
+        Assert.Equal(403, (await second.SendAsync(HttpMethod.Patch, "/v1/me/profile", "/v1/me/profile", new { fullName = "Someone Else" }, null)).Status);
         // Purchase-only: the full guardian APIs are closed.
         Assert.Equal(403, (await second.GetAsync("/v1/me/children")).Status);
         Assert.Equal(200, (await first.GetAsync("/v1/me/children")).Status);

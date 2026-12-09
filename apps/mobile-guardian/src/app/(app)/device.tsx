@@ -1,55 +1,72 @@
 import { useQuery } from '@tanstack/react-query';
 import { unwrap } from '@homebell/api-client';
-import { formatDate, formatDateTime } from '@homebell/copy';
+import { router } from 'expo-router';
+import { formatDate, formatDateTime, t } from '@homebell/copy';
 import { keys, messageFor } from '@/services/api';
 import { useServices } from '@/services/session';
-import { Badge, Banner, Card, ErrorView, LoadingView, Screen, Text } from '@/ui/components';
+import { useSignInMethod } from '@/features/sign-in-code';
+import { Badge, Banner, Button, Card, ErrorView, LoadingView, Screen, Text } from '@/ui/components';
+import { Header } from '@/ui/header';
 
 export default function DeviceScreen() {
   const { client } = useServices();
+  const { method } = useSignInMethod();
   const q = useQuery({ queryKey: keys.device, queryFn: () => unwrap(client.GET('/v1/me/device')) });
   if (q.isPending) return <LoadingView />;
   if (q.error)
     return (
-      <Screen>
+      <Screen header={<Header title={t('app.account.thisPhone')} />}>
         <ErrorView message={messageFor(q.error)} onRetry={() => q.refetch()} />
       </Screen>
     );
   const d = q.data;
   return (
-    <Screen testID="device-screen">
-      <Text variant="title">This phone</Text>
+    <Screen testID="device-screen" header={<Header title={t('app.account.thisPhone')} />}>
       <Card>
         <Text variant="heading">{d.currentDevice.model}</Text>
         <Text variant="muted">
-          {d.currentDevice.platform === 'ios' ? 'iPhone' : 'Android'} · active since{' '}
-          {formatDate(d.currentDevice.activatedAt)}
+          {t('app.device.activeSince', {
+            platform:
+              d.currentDevice.platform === 'ios'
+                ? t('app.conflict.iphone')
+                : t('app.conflict.android'),
+            date: formatDate(d.currentDevice.activatedAt),
+          })}
         </Text>
         <Badge
           tone={d.isActiveDevice ? 'success' : 'warning'}
-          label={d.isActiveDevice ? 'Active phone for your account' : 'Not the active phone'}
+          label={d.isActiveDevice ? t('app.device.activePhone') : t('app.device.notActivePhone')}
         />
       </Card>
       <Banner
         tone="info"
         message={
           d.nextTransferAllowedAt
-            ? `You can move your account to another phone after ${formatDateTime(d.nextTransferAllowedAt)}.`
-            : 'You can move your account to a new phone by signing in on it. The waiting period between moves is 30 days.'
+            ? t('app.device.after', { date: formatDateTime(d.nextTransferAllowedAt) })
+            : method === 'school_code'
+              ? t('app.device.canMoveCode')
+              : t('app.device.canMoveOtp')
         }
       />
-      <Text variant="heading">Transfers</Text>
+      {method === 'school_code' && (
+        <Button
+          testID="open-move"
+          title={t('app.device.moveButton')}
+          onPress={() => router.push('/move')}
+        />
+      )}
+      <Text variant="heading">{t('app.device.transfers')}</Text>
       {d.transferHistory.length === 0 ? (
-        <Text variant="muted">No transfers.</Text>
+        <Text variant="muted">{t('app.device.noTransfers')}</Text>
       ) : (
-        d.transferHistory.map((t) => (
-          <Card key={t.id}>
+        d.transferHistory.map((x) => (
+          <Card key={x.id}>
             <Text>
-              {t.fromDevice?.model ?? 'Previous phone'} → {t.toDevice.model}
+              {x.fromDevice?.model ?? t('app.device.previousPhone')} → {x.toDevice.model}
             </Text>
             <Text variant="small">
-              {formatDateTime(t.at)}
-              {t.viaOverride ? ' · school override' : ''}
+              {formatDateTime(x.at)}
+              {x.viaOverride ? t('app.device.override') : ''}
             </Text>
           </Card>
         ))

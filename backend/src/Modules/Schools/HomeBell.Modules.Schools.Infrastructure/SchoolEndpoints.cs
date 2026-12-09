@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using HomeBell.BuildingBlocks.Application;
 using HomeBell.BuildingBlocks.Domain.Contract;
@@ -36,8 +37,16 @@ public sealed record NotificationSettingsDto(bool DailyDigestEnabled);
 
 public sealed record SecuritySettingsDto(bool StaffMfaRequired);
 
-public sealed record TenantSettingsDto(DismissalSettingsDto Dismissal, LocationRuleDto LocationRule, DisplaySettingsDto Display, BrandingDto Branding, NotificationSettingsDto Notifications, SecuritySettingsDto Security, string Locale)
+public sealed record TenantSettingsDto(DismissalSettingsDto Dismissal, LocationRuleDto LocationRule, DisplaySettingsDto Display, BrandingDto Branding, NotificationSettingsDto Notifications, SecuritySettingsDto Security, string Locale,
+    IReadOnlyList<string>? Languages = null)
 {
+    /// <summary>The school's languages; settings saved before languages existed (or by older clients) mean <c>[locale]</c>.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<string> EnabledLanguages => Languages is { Count: > 0 } l ? l : [Locale];
+
+    /// <summary>The settings as returned to clients: <c>languages</c> always present.</summary>
+    public TenantSettingsDto WithLanguages() => this with { Languages = EnabledLanguages };
+
     public static TenantSettingsDto Default(string schoolName) => new(
         new DismissalSettingsDto([.. Enumerable.Range(1, 5).Select(d => new DismissalWindowDto(d, "14:30", "16:00"))], false, new TimeoutsDto(5, 15, 10, "17:00")),
         new LocationRuleDto(false, null, 300, 100),
@@ -137,19 +146,26 @@ internal static partial class SchoolEndpoints
         {
             var (dto, record) = await LoadSettingsAsync(db, tenants, tenantId, ct);
             res.Headers.ETag = SettingsETag(record);
-            return dto;
+            return dto.WithLanguages();
         }).RequireTenantPermission(P.SchoolSettingsRead);
 
-        t.MapPut("/settings", async (Guid tenantId, HttpRequest req, HttpResponse res, TenantSettingsDto b, SchoolsDbContext db, ITenantDirectory tenants, IEntitlements entitlements, IAuditWriter audit, IClock clock, CancellationToken ct) =>
+        t.MapPut("/settings", async (Guid tenantId, HttpRequest req, HttpResponse res, TenantSettingsDto b, SchoolsDbContext db, ITenantDirectory tenants, IEntitlements entitlements, LanguageSettings languages, IAuditWriter audit, IClock clock, CancellationToken ct) =>
         {
-            var (_, record) = await LoadSettingsAsync(db, tenants, tenantId, ct);
+            var (stored, record) = await LoadSettingsAsync(db, tenants, tenantId, ct);
             var ifMatch = req.Headers.IfMatch.ToString();
             if (!string.IsNullOrEmpty(ifMatch) && ifMatch != SettingsETag(record))
             {
                 throw Problem.Of(ErrorCodes.PreconditionFailed);
             }
 
-            ValidateSettings(b);
+            // Clients that do not know `languages` keep the school's saved list (plus the default they sent).
+            if (b.Languages is null && b.Locale is not null)
+            {
+                b = b with { Languages = [.. stored.EnabledLanguages.Union([b.Locale], StringComparer.Ordinal)] };
+            }
+
+            ValidateSettings(b, languages);
+            b = b.WithLanguages();
             if (b.LocationRule.Enabled && !await entitlements.HasFeatureAsync(tenantId, FeatureKey.DismissalLocationRule, ct))
             {
                 throw Problem.Of(ErrorCodes.FeatureNotEntitled, meta: new Dictionary<string, object?> { ["feature"] = FeatureKey.DismissalLocationRule });
@@ -307,7 +323,7 @@ internal static partial class SchoolEndpoints
 
     private static string SettingsETag(TenantSettingsRecord? r) => $"\"{(r?.UpdatedAt.UtcTicks ?? 0).ToString(CultureInfo.InvariantCulture)}\"";
 
-    private static void ValidateSettings(TenantSettingsDto b)
+    private static void ValidateSettings(TenantSettingsDto b, LanguageSettings languages)
     {
         var v = new Validator()
             .Required("dismissal", b.Dismissal).Required("locationRule", b.LocationRule).Required("display", b.Display)
@@ -339,7 +355,15 @@ internal static partial class SchoolEndpoints
          .Required("branding.displayName", b.Branding.DisplayName).MaxLength("branding.displayName", b.Branding.DisplayName, 120)
          .Pattern("branding.primaryColor", b.Branding.PrimaryColor, Color(), "Use #RRGGBB.")
          .Must(b.Branding.LogoUrl is null || Uri.TryCreate(b.Branding.LogoUrl, UriKind.Absolute, out _), "branding.logoUrl", "invalid_format", "Must be an absolute URL.")
-         .MaxLength("locale", b.Locale, 10)
-         .ThrowIfInvalid();
+         .Must(b.Languages is null || b.Languages.Count is >= 1 and <= 10, "languages", "invalid_value", "Turn on 1–10 languages.")
+         .Must(b.Languages is null || b.Languages.Distinct(StringComparer.Ordinal).Count() == b.Languages.Count, "languages", "invalid_value", "Each language once.")
+         .Must(b.EnabledLanguages.Contains(b.Locale, StringComparer.Ordinal), "locale", "invalid_value", "The default language must be one of the school's languages.");
+        languages.Check(v, "locale", b.Locale);
+        for (var i = 0; i < (b.Languages?.Count ?? 0); i++)
+        {
+            languages.Check(v, $"languages[{i}]", b.Languages![i]);
+        }
+
+        v.ThrowIfInvalid();
     }
 }

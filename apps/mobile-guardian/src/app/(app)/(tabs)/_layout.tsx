@@ -1,50 +1,64 @@
 import { Tabs } from 'expo-router/js-tabs';
-import { Text, type ColorValue } from 'react-native';
+import type { ColorValue } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { unwrap } from '@homebell/api-client';
 import { keys } from '@/services/api';
 import { useServices } from '@/services/session';
+import { fontFamily } from '@/ui/font-family';
+import { Icon, type IconName } from '@/ui/icons';
 import { useTheme } from '@/ui/theme';
+import { t } from '@homebell/copy';
 
 const icon =
-  (glyph: string) =>
-  ({ color }: { color: ColorValue }) => (
-    <Text style={{ color, fontSize: 20 }} accessibilityElementsHidden>
-      {glyph}
-    </Text>
-  );
+  (name: IconName) =>
+  ({ color }: { color: ColorValue }) => <Icon name={name} color={color} />;
 
 export default function TabsLayout() {
   const { c } = useTheme();
   const { client } = useServices();
+  const { bottom } = useSafeAreaInsets();
   const notifications = useQuery({
     queryKey: keys.notifications,
-    queryFn: () => unwrap(client.GET('/v1/me/notifications', { params: { query: { limit: 20 } } })),
+    queryFn: () => unwrap(client.GET('/v1/me/notifications', { params: { query: { limit: 50 } } })),
   });
   const unread = notifications.data?.unreadCount ?? 0;
+  const pad = Math.max(bottom, 10);
   return (
     <Tabs
       screenOptions={{
-        headerStyle: { backgroundColor: c.surface },
-        headerTintColor: c.text,
-        tabBarStyle: { backgroundColor: c.surface, borderTopColor: c.border },
+        headerShown: false,
+        tabBarHideOnKeyboard: true,
+        tabBarStyle: {
+          backgroundColor: c.surface,
+          borderTopColor: c.border,
+          borderTopWidth: 1,
+          elevation: 0,
+          height: 60 + pad,
+          paddingTop: 6,
+          paddingBottom: pad,
+        },
         tabBarActiveTintColor: c.primary,
         tabBarInactiveTintColor: c.textMuted,
-        tabBarLabelStyle: { fontSize: 12 },
+        tabBarLabelStyle: { fontSize: 11, fontFamily: fontFamily('600') },
       }}
     >
-      <Tabs.Screen name="home" options={{ title: 'Pickup', tabBarIcon: icon('🏫') }} />
-      <Tabs.Screen name="history" options={{ title: 'History', tabBarIcon: icon('🕘') }} />
-      <Tabs.Screen name="family" options={{ title: 'Family', tabBarIcon: icon('👪') }} />
+      <Tabs.Screen name="home" options={{ title: t('app.tabs.home'), tabBarIcon: icon('home') }} />
+      <Tabs.Screen
+        name="history"
+        options={{ title: t('app.tabs.history'), tabBarIcon: icon('clock') }}
+      />
       <Tabs.Screen
         name="alerts"
         options={{
-          title: 'Alerts',
-          tabBarIcon: icon('🔔'),
-          tabBarBadge: unread ? unread : undefined,
+          title: unread ? t('app.tabs.inboxUnread', { count: unread }) : t('app.tabs.inbox'),
+          tabBarIcon: icon('bell'),
         }}
       />
-      <Tabs.Screen name="account" options={{ title: 'Account', tabBarIcon: icon('👤') }} />
+      <Tabs.Screen
+        name="account"
+        options={{ title: t('app.tabs.account'), tabBarIcon: icon('user') }}
+      />
     </Tabs>
   );
 }

@@ -16,6 +16,7 @@ import type {
   GuardianProfileSummary,
   GuardianTenantContext,
   GuardianValidity,
+  InvitationClaim,
   InvitationStatus,
   LicenseSeat,
   LifecycleHistoryEntry,
@@ -47,6 +48,7 @@ import type {
   TransferRecord,
 } from './db/types';
 import { effectiveGuardianState, OPEN_STATES, pickupEligibility } from './rules/eligibility';
+import { schoolLanguages } from './languages';
 import { hasFeature } from './rules/entitlements';
 import { allowedActions, OPERATIONAL_MODE } from './rules/lifecycle';
 import { permissionsForPlatformRoles, permissionsForSchoolRole } from './rules/permissions';
@@ -520,9 +522,13 @@ export function displayItem(db: MockDb, p: PickupRecord): DisplayItem {
 export const isDisplayed = (p: PickupRecord) => p.state === 'requested' || p.state === 'sent_out';
 
 // ── guardian self ─────────────────────────────────────────
+/** With school codes, another school's pending profile proves nothing about this person yet. */
+const visibleProfile = (db: MockDb, g: GuardianRecord) =>
+  !db.state.schoolCodes || g.state !== 'pending_activation';
+
 export function guardianProfiles(db: MockDb, userId: string): GuardianProfileSummary[] {
   return db.state.guardians
-    .filter((g) => g.userId === userId)
+    .filter((g) => g.userId === userId && visibleProfile(db, g))
     .map((g) => {
       const t = db.tenant(g.tenantId)!;
       return {
@@ -533,13 +539,15 @@ export function guardianProfiles(db: MockDb, userId: string): GuardianProfileSum
         state: effectiveGuardianState(db, g),
         operationalMode: OPERATIONAL_MODE[t.state],
         validUntil: g.validUntil,
+        languages: schoolLanguages(t.settings),
+        defaultLanguage: t.settings.locale,
       };
     });
 }
 
 export function guardianTenantContexts(db: MockDb, userId: string): GuardianTenantContext[] {
   return db.state.guardians
-    .filter((g) => g.userId === userId)
+    .filter((g) => g.userId === userId && visibleProfile(db, g))
     .map((g) => {
       const t = db.tenant(g.tenantId)!;
       return {
@@ -606,8 +614,17 @@ export function invitationStatus(
         expiresAt: i.expiresAt,
         createdAt: i.createdAt,
         redeemedAt: i.redeemedAt,
+        claim: invitationClaim(i),
       }
     : null;
+}
+
+export function invitationClaim(
+  i: MockDb['state']['invitations'][number] | undefined,
+): InvitationClaim | null {
+  if (!i?.claim || i.state !== 'awaiting_approval') return null;
+  const { claimId, platform, model, claimedAt } = i.claim;
+  return { claimId, platform, model, claimedAt };
 }
 
 export function additionalGuardian(db: MockDb, g: GuardianRecord): AdditionalGuardian {
@@ -659,6 +676,8 @@ export function meDto(db: MockDb, session: SessionRecord): Me {
         tenantState: t.state,
         operationalMode: OPERATIONAL_MODE[t.state],
         timezone: t.timezone,
+        languages: schoolLanguages(t.settings),
+        defaultLanguage: t.settings.locale,
       };
     });
   if (session.kind === 'support' && session.supportTenantId) {
@@ -673,6 +692,8 @@ export function meDto(db: MockDb, session: SessionRecord): Me {
       tenantState: t.state,
       operationalMode: OPERATIONAL_MODE[t.state],
       timezone: t.timezone,
+      languages: schoolLanguages(t.settings),
+      defaultLanguage: t.settings.locale,
     });
   }
   const scope: SessionScope = session.scope;
@@ -681,7 +702,8 @@ export function meDto(db: MockDb, session: SessionRecord): Me {
     fullName: u.fullName,
     email: u.email,
     maskedPhone: u.phone ? maskPhone(u.phone) : null,
-    locale: u.locale,
+    locale: u.locale ?? 'en',
+    preferredLocale: u.locale,
     session: {
       id: session.id,
       kind: session.kind,

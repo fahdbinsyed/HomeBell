@@ -10,6 +10,9 @@ const vars = (s: ColorScheme): string =>
     ['bg', s.bg],
     ['surface', s.surface],
     ['surface-muted', s.surfaceMuted],
+    ['line', s.line],
+    ['row-hover', s.rowHover],
+    ['row-selected', s.rowSelected],
     ['border', s.border],
     ['border-strong', s.borderStrong],
     ['text', s.text],
@@ -18,7 +21,13 @@ const vars = (s: ColorScheme): string =>
     ['primary', s.primary],
     ['primary-hover', s.primaryHover],
     ['primary-text', s.primaryText],
+    ['primary-soft', s.primarySoft],
+    ['accent', s.accent],
+    ['accent-text', s.accentText],
     ['focus', s.focus],
+    ['warning-strong', s.warningStrong],
+    ['danger-strong', s.dangerStrong],
+    ['danger-deep', s.dangerDeep],
     ...Object.entries(s.tones).flatMap(([tone, v]) => [
       [`${tone}-fg`, v.fg],
       [`${tone}-bg`, v.bg],
@@ -32,6 +41,9 @@ const themeColors = [
   'bg',
   'surface',
   'surface-muted',
+  'line',
+  'row-hover',
+  'row-selected',
   'border',
   'border-strong',
   'text',
@@ -40,7 +52,13 @@ const themeColors = [
   'primary',
   'primary-hover',
   'primary-text',
+  'primary-soft',
+  'accent',
+  'accent-text',
   'focus',
+  'warning-strong',
+  'danger-strong',
+  'danger-deep',
   ...['neutral', 'info', 'success', 'warning', 'danger', 'brand'].flatMap((t) => [
     `${t}-fg`,
     `${t}-bg`,
@@ -59,18 +77,12 @@ ${themeColors}
   --radius-md: ${radius.md}px;
   --radius-lg: ${radius.lg}px;
   --radius-xl: ${radius.xl}px;
+  --radius-2xl: ${radius['2xl']}px;
 }
 
 :root {
   color-scheme: light;
 ${vars(light)}
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    color-scheme: dark;
-${vars(dark).replace(/^/gm, '  ')}
-  }
 }
 
 :root[data-theme='dark'] {

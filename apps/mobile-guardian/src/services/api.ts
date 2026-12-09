@@ -22,5 +22,6 @@ export const keys = {
   notifications: ['me', 'notifications'] as const,
   guardians: ['me', 'guardians'] as const,
   seats: ['me', 'seats'] as const,
+  inviteOptions: ['me', 'invite-options'] as const,
   device: ['me', 'device'] as const,
 };

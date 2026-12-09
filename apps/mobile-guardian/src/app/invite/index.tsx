@@ -1,8 +1,13 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
+import { t, toAsciiDigits } from '@homebell/copy';
 import { Button, Field, Screen, Text } from '@/ui/components';
+import { Header } from '@/ui/header';
 
-const normalise = (v: string) => v.toUpperCase().replace(/[^0-9A-Z]/g, '');
+const normalise = (v: string) =>
+  toAsciiDigits(v)
+    .toUpperCase()
+    .replace(/[^0-9A-Z]/g, '');
 
 /** Manual entry for an invitation code (when the guardian did not open the invite link). */
 export default function EnterInvitationCode() {
@@ -11,25 +16,23 @@ export default function EnterInvitationCode() {
   return (
     <Screen
       testID="invite-code-screen"
+      header={<Header title={t('app.invite.codeLabel')} />}
       footer={
         <Button
           testID="lookup-invite"
-          title="Continue"
+          title={t('common.continue')}
           disabled={!valid}
           onPress={() => router.push(`/invite/${normalise(code)}`)}
         />
       }
     >
-      <Text variant="title">Enter your invitation code</Text>
-      <Text variant="muted">
-        The guardian who invited you received a 10-character code. It is also in the invitation
-        link.
-      </Text>
+      <Text variant="title">{t('app.invite.enterTitle')}</Text>
+      <Text variant="muted">{t('app.invite.enterNote')}</Text>
       <Field
         testID="invite-code-input"
-        label="Invitation code"
+        label={t('app.invite.codeLabel')}
         value={code}
-        onChangeText={(t) => setCode(t.toUpperCase().slice(0, 14))}
+        onChangeText={(v) => setCode(v.toUpperCase().slice(0, 14))}
         autoCapitalize="characters"
         autoCorrect={false}
         autoFocus

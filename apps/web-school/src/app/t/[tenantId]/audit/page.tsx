@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { unwrap } from '@homebell/api-client';
 import { auditActionValues, type AuditAction, type AuditLogEntry } from '@homebell/contracts';
-import { auditLabel, formatDateTime } from '@homebell/copy';
+import { auditLabel, formatDateTime, t } from '@homebell/copy';
 import { Badge, DataTable, Input, LoadMore, PageHeader, Select } from '@homebell/ui-web';
 import { messageFor, useApi, usePagedList } from '@homebell/web-core';
 import { schoolKey, useSchool } from '@/lib/school';
@@ -23,47 +23,49 @@ export default function SchoolAuditPage() {
   );
   return (
     <>
-      <PageHeader
-        title="Audit log"
-        description="Who did what, and when — including HomeBell support access. Entries can't be edited or deleted."
-      />
+      <PageHeader title={t('school.audit.title')} description={t('school.audit.description')} />
       <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_170px_170px]">
         <Select
-          aria-label="Action"
+          aria-label={t('school.audit.action')}
           value={action}
           onChange={(e) => setAction(e.target.value as AuditAction | '')}
-          placeholder="All actions"
+          placeholder={t('school.audit.allActions')}
           options={auditActionValues.map((a) => ({ value: a, label: auditLabel(a) }))}
         />
         <Input
-          aria-label="From"
+          aria-label={t('school.audit.from')}
           type="date"
           value={from}
           onChange={(e) => setFrom(e.target.value)}
         />
-        <Input aria-label="To" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+        <Input
+          aria-label={t('school.audit.to')}
+          type="date"
+          value={to}
+          onChange={(e) => setTo(e.target.value)}
+        />
       </div>
       <DataTable
-        caption="Audit log"
+        caption={t('school.audit.title')}
         rows={list.items}
         loading={list.isPending}
         error={list.error ? messageFor(list.error) : null}
         rowKey={(a) => a.id}
-        empty={{ title: 'No entries match' }}
+        empty={{ title: t('school.audit.noMatch') }}
         columns={[
           {
             key: 'at',
-            header: 'When',
+            header: t('school.audit.when'),
             cell: (a) => <span className="whitespace-nowrap">{formatDateTime(a.occurredAt)}</span>,
           },
           {
             key: 'a',
-            header: 'Action',
+            header: t('school.audit.action'),
             cell: (a) => <span className="font-medium">{auditLabel(a.action)}</span>,
           },
           {
             key: 'o',
-            header: 'Outcome',
+            header: t('school.audit.outcomeCol'),
             cell: (a) => (
               <Badge
                 tone={
@@ -74,26 +76,36 @@ export default function SchoolAuditPage() {
                       : 'danger'
                 }
               >
-                {a.outcome}
+                {t(`school.audit.outcome.${a.outcome}`)}
               </Badge>
             ),
           },
           {
             key: 'w',
-            header: 'By',
+            header: t('school.audit.by'),
             cell: (a) => (
               <span>
-                {a.actor.displayName}
+                <bdi>{a.actor.displayName}</bdi>
                 {a.actor.type === 'support' && (
-                  <Badge tone="brand" className="ml-1">
-                    Support
+                  <Badge tone="brand" className="ms-1">
+                    {t('school.audit.support')}
                   </Badge>
                 )}
               </span>
             ),
           },
-          { key: 't', header: 'Target', cell: (a) => a.targetLabel ?? '—', hideOnMobile: true },
-          { key: 'r', header: 'Reason', cell: (a) => a.reasonCode ?? '—', hideOnMobile: true },
+          {
+            key: 't',
+            header: t('school.audit.target'),
+            cell: (a) => (a.targetLabel ? <bdi>{a.targetLabel}</bdi> : '—'),
+            hideOnMobile: true,
+          },
+          {
+            key: 'r',
+            header: t('school.audit.reason'),
+            cell: (a) => a.reasonCode ?? '—',
+            hideOnMobile: true,
+          },
         ]}
         footer={
           <LoadMore
