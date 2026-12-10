@@ -1,4 +1,5 @@
 import { Alert } from 'react-native';
+import Constants from 'expo-constants';
 import { useQuery } from '@tanstack/react-query';
 import { unwrap } from '@homebell/api-client';
 import type { SignInCodeProof } from '@homebell/contracts';
@@ -21,18 +22,27 @@ export const clearCodeEntry = () => {
 export const setCodeEntry = (e: Omit<CodeEntry, 'id'>): CodeEntry =>
   (entry = { ...e, id: ++count });
 
+const extra = (Constants.expoConfig?.extra ?? {}) as { linkHost?: string };
+
+/** Host of the verified sign-in and invitation links: homebell.app, or the staging link host in the UAT app. */
+export const linkHost = (): string => extra.linkHost ?? 'homebell.app';
+
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 /**
- * https://homebell.app/sign-in#q=… (QR) or #c=… (link, letter). Only the verified https link counts: another app
+ * https://<link host>/sign-in#q=… (QR) or #c=… (link, letter). Only the verified https link counts: another app
  * could claim homebell://. Returns null for anything else.
  */
-export function parseSignInLink(url: string): Omit<CodeEntry, 'id'> | null {
-  const m = /^https:\/\/homebell\.app\/sign-in\/?#([qc])=([A-Za-z0-9_-]{8,64})$/.exec(url.trim());
+export function parseSignInLink(url: string, host = linkHost()): Omit<CodeEntry, 'id'> | null {
+  const m = new RegExp(`^https://${escape(host)}/sign-in/?#([qc])=([A-Za-z0-9_-]{8,64})$`).exec(
+    url.trim(),
+  );
   return m ? { proof: m[1] === 'q' ? 'qr' : 'code', secret: m[2]! } : null;
 }
 
-/** Any link to the sign-in screen, good or not. */
+/** Any link to the sign-in screen, good or not, from any scheme or host, so a bad one never becomes a route. */
 export const isSignInLink = (url: string): boolean =>
-  /^([a-z.]+:\/\/\/?)?(homebell\.app)?\/?sign-in\b/i.test(url.trim());
+  /^([a-z][a-z0-9+.-]*:\/\/[^/#?]*)?\/?sign-in\b/i.test(url.trim());
 
 /** "1234 5678" is the number shown at school; "ABCDE-FGHJK" is the code of a link or letter. */
 export function parseTypedCode(text: string): Omit<CodeEntry, 'id'> | null {

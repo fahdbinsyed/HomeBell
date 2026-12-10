@@ -15,7 +15,7 @@ runs on a single Linux server with Docker, from `infra/staging/`. Production is 
 | `web-school`   | `homebell-web-school-<target>`   | School portal                                          |
 | `web-platform` | `homebell-web-platform-<target>` | Owner panel                                            |
 | `web-display`  | `homebell-web-display-<target>`  | TV display                                             |
-| `caddy`        | `caddy:2-alpine`                 | HTTPS for the four host names (Let's Encrypt)          |
+| `caddy`        | `caddy:2-alpine`                 | HTTPS for the five host names (Let's Encrypt)          |
 
 `<target>` is `ksa-staging` or `india-staging`. Run **one** copy of each service: the background jobs and
 the sign-in rate limits are per process.
@@ -33,8 +33,9 @@ the sign-in rate limits are per process.
 
 ### 2. DNS
 
-Four names pointing at the server, for example `api.staging.<domain>`, `school.staging.<domain>`,
-`admin.staging.<domain>` and `display.staging.<domain>`. Caddy gets the certificates itself once the
+Five names pointing at the server, for example `api.staging.<domain>`, `school.staging.<domain>`,
+`admin.staging.<domain>`, `display.staging.<domain>` and `links.staging.<domain>`. The last one
+(`HB_LINK_HOST`) carries the sign-in and invitation links that open the UAT app ([uat-app.md](uat-app.md)). Caddy gets the certificates itself once the
 names resolve and port 80 is reachable.
 
 ### 3. Settings on the server
@@ -123,5 +124,5 @@ Migrations are not rolled back; keep them additive (see deployment.md).
 
 ## Not covered here
 
-The `homebell.app` link files and the phone app builds (UAT phase 2), push notifications (phase 3), and
-store purchases. Schools can grant guardian seats for UAT.
+The UAT app builds and the link files are in [uat-app.md](uat-app.md). Push notifications (phase 3) and
+store purchases are not covered; schools can grant guardian seats for UAT.
