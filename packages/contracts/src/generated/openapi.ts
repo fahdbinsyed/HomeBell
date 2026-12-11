@@ -4123,7 +4123,7 @@ export interface components {
     /** @enum {string} */
     PurchaseState: 'pending' | 'verified' | 'voided' | 'failed';
     /**
-     * @description fcm is used on both Android and iOS (FCM delivers to iOS via APNs). apns is reserved for direct APNs delivery.
+     * @description The device token's push service. fcm is a Firebase Cloud Messaging token (Android); apns is a raw APNs device token (iOS, delivered directly by the server, no Firebase SDK on iOS).
      * @enum {string}
      */
     PushProvider: 'fcm' | 'apns';

@@ -15,6 +15,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace HomeBell.Modules.Notifications.Infrastructure;
 
@@ -31,7 +32,35 @@ public sealed class NotificationsModule : IModule
         services.AddScoped<INotifier, Notifier>();
         var push = configuration.GetSection("Notifications:Push").Get<PushOptions>() ?? new PushOptions();
         services.AddSingleton(push);
-        services.AddSingleton<IPushSender, LoggingPushSender>();
+        services.AddSingleton<LoggingPushSender>();
+        // Each provider with credentials gets its real sender; the others keep logging (Android may go live before iOS).
+        var fcm = push.Fcm.IsConfigured ? FcmServiceAccount.Load(push.Fcm) : null; // read at startup: bad keys stop the API, not the first push
+        if (fcm is not null)
+        {
+            services.AddSingleton(sp => new FcmPushSender(PushHttp.NewClient(), fcm, push, sp.GetRequiredService<IClock>(), sp.GetRequiredService<ILogger<FcmPushSender>>()));
+        }
+
+        if (push.Apns.IsConfigured)
+        {
+            services.AddSingleton(sp => new ApnsPushSender(PushHttp.NewClient(), push, sp.GetRequiredService<IClock>(), sp.GetRequiredService<ILogger<ApnsPushSender>>()));
+        }
+
+        services.AddSingleton<IPushSender>(sp =>
+        {
+            var senders = new Dictionary<string, IPushSender>(StringComparer.Ordinal);
+            if (fcm is not null)
+            {
+                senders[PushProvider.Fcm] = sp.GetRequiredService<FcmPushSender>();
+            }
+
+            if (push.Apns.IsConfigured)
+            {
+                senders[PushProvider.Apns] = sp.GetRequiredService<ApnsPushSender>();
+            }
+
+            return new PushSenderRouter(senders, sp.GetRequiredService<LoggingPushSender>());
+        });
+        services.AddScoped<IPushTokenCleanup, PushTokenCleanup>();
         services.AddScoped<IPushDispatcher, PushDispatcher>();
         if (push.WorkerEnabled && !string.IsNullOrWhiteSpace(configuration.GetConnectionString("Database")))
         {
@@ -77,24 +106,33 @@ public sealed class NotificationsModule : IModule
             return Results.NoContent();
         }).RequireGuardian();
 
-        me.MapPost("/push-tokens", async (PushTokenRegistration b, ICurrentActor actor, NotificationsDbContext db, IClock clock, CancellationToken ct) =>
+        me.MapPost("/push-tokens", async (PushTokenRegistration b, ICurrentActor actor, NotificationsDbContext db, IUnitOfWork uow, IClock clock, CancellationToken ct) =>
         {
             new Validator()
                 .Required("provider", b.Provider).OneOf("provider", b.Provider, PushProvider.All)
                 .Required("token", b.Token).MaxLength("token", b.Token, 4096)
                 .ThrowIfInvalid();
-            var (userId, install) = (actor.Id!.Value, actor.DeviceId!.Value);
-            var existing = await db.PushTokens.FirstOrDefaultAsync(p => p.UserId == userId && p.DeviceInstallId == install, ct);
-            if (existing is null)
+            var (userId, install, token) = (actor.Id!.Value, actor.DeviceId!.Value, b.Token!);
+            await uow.ExecuteAsync(async t =>
             {
-                db.PushTokens.Add(new PushToken(Guid.CreateVersion7(), userId, install, b.Provider!, b.Token!, clock.UtcNow));
-            }
-            else
-            {
-                existing.Replace(b.Provider!, b.Token!, clock.UtcNow);
-            }
+                // One phone, one owner: a forced sign-out leaves the previous account's row behind (same install id,
+                // often the same device token). Drop every other row for this install or this token, so the previous
+                // account's alerts never reach this one. Also drops this user's row of an earlier install of the app.
+                db.JoinUnitOfWork();
+                await db.PushTokens.Where(p => (p.DeviceInstallId == install || p.Token == token) && !(p.UserId == userId && p.DeviceInstallId == install))
+                    .ExecuteDeleteAsync(t);
+                var existing = await db.PushTokens.FirstOrDefaultAsync(p => p.UserId == userId && p.DeviceInstallId == install, t);
+                if (existing is null)
+                {
+                    db.PushTokens.Add(new PushToken(Guid.CreateVersion7(), userId, install, b.Provider!, token, clock.UtcNow));
+                }
+                else
+                {
+                    existing.Replace(b.Provider!, token, clock.UtcNow);
+                }
 
-            await db.SaveChangesAsync(ct);
+                await db.SaveChangesAsync(t);
+            }, ct);
             return Results.NoContent();
         }).RequireGuardian();
 
@@ -169,6 +207,28 @@ internal sealed class Notifier(NotificationsDbContext db, INotificationLanguage 
         db.Notifications.Add(n);
         await db.SaveChangesAsync(cancellationToken);
         return n.Id;
+    }
+}
+
+internal sealed class PushTokenCleanup(NotificationsDbContext db) : IPushTokenCleanup
+{
+    public async Task RemoveAsync(Guid userId, IReadOnlyCollection<Guid> deviceInstallIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(deviceInstallIds);
+        if (deviceInstallIds.Count == 0)
+        {
+            return;
+        }
+
+        var installs = deviceInstallIds.Distinct().ToList();
+        db.JoinUnitOfWork();
+        await db.PushTokens.Where(p => p.UserId == userId && installs.Contains(p.DeviceInstallId)).ExecuteDeleteAsync(cancellationToken);
+    }
+
+    public async Task RemoveAllAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        db.JoinUnitOfWork();
+        await db.PushTokens.Where(p => p.UserId == userId).ExecuteDeleteAsync(cancellationToken);
     }
 }
 

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using HomeBell.BuildingBlocks.Application;
+using HomeBell.Modules.Notifications.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -19,6 +20,12 @@ public sealed class PushOptions
     public int MaxAgeMinutes { get; set; } = 30;
 
     public int BatchSize { get; set; } = 100;
+
+    /// <summary>Android (<c>fcm</c> tokens). Unset: those pushes are only logged.</summary>
+    public FcmOptions Fcm { get; set; } = new();
+
+    /// <summary>iOS (<c>apns</c> tokens). Unset: those pushes are only logged.</summary>
+    public ApnsOptions Apns { get; set; } = new();
 }
 
 /// <summary>One push to one app install. <see cref="Data"/> carries the deep-link context of the notification.</summary>
@@ -81,7 +88,8 @@ internal sealed class PushDispatcher(NotificationsDbContext db, IPushSender send
         }
 
         var users = pending.Select(n => n.UserId).Distinct().ToList();
-        var tokens = (await db.PushTokens.AsNoTracking().Where(t => users.Contains(t.UserId)).ToListAsync(cancellationToken)).ToLookup(t => t.UserId);
+        var rows = await db.PushTokens.AsNoTracking().Where(t => users.Contains(t.UserId)).ToListAsync(cancellationToken);
+        var tokens = (await CurrentOwnersOnlyAsync(rows, cancellationToken)).ToLookup(t => t.UserId);
         var dead = new List<Guid>();
         foreach (var n in pending)
         {
@@ -98,10 +106,12 @@ internal sealed class PushDispatcher(NotificationsDbContext db, IPushSender send
                         dead.Add(token.Id);
                     }
                 }
-                catch (Exception ex) when (ex is not OperationCanceledException)
+                catch (Exception ex) when (!(ex is OperationCanceledException && cancellationToken.IsCancellationRequested))
                 {
                     // Best effort: the in-app notification is the record; one failing install does not block the others.
-                    logger.LogWarning(ex, "Push send failed for notification {NotificationId}", n.Id);
+                    // An HTTP timeout is an OperationCanceledException too: only shutdown may stop the batch.
+                    // No exception object: HTTP errors can carry the request URL, and an APNs URL holds the device token.
+                    logger.LogWarning("Push send failed for notification {NotificationId}: {Error}", n.Id, ex is InvalidOperationException ? ex.Message : ex.GetType().Name);
                 }
             }
         }
@@ -112,6 +122,27 @@ internal sealed class PushDispatcher(NotificationsDbContext db, IPushSender send
         }
 
         return pending.Count;
+    }
+
+    /// <summary>
+    /// A phone (install id or device token) belongs to the account that registered it last. Registration deletes the
+    /// older rows; this guards rows left from before that, so one account's alerts never reach the next account.
+    /// </summary>
+    private async Task<List<PushToken>> CurrentOwnersOnlyAsync(List<PushToken> rows, CancellationToken cancellationToken)
+    {
+        if (rows.Count == 0)
+        {
+            return rows;
+        }
+
+        var values = rows.Select(r => r.Token).Distinct().ToList();
+        var installs = rows.Select(r => r.DeviceInstallId).Distinct().ToList();
+        var all = await db.PushTokens.AsNoTracking().Where(t => values.Contains(t.Token) || installs.Contains(t.DeviceInstallId))
+            .Select(t => new { t.Id, t.Token, t.DeviceInstallId, t.UpdatedAt }).ToListAsync(cancellationToken);
+        var latestByToken = all.GroupBy(t => t.Token).ToDictionary(g => g.Key, g => g.MaxBy(t => (t.UpdatedAt, t.Id))!.Id, StringComparer.Ordinal);
+        var latestByInstall = all.GroupBy(t => t.DeviceInstallId).ToDictionary(g => g.Key, g => g.MaxBy(t => (t.UpdatedAt, t.Id))!.Id);
+        // A row missing here was deleted by a registration in between: not current.
+        return rows.Where(r => latestByToken.TryGetValue(r.Token, out var t) && t == r.Id && latestByInstall.TryGetValue(r.DeviceInstallId, out var i) && i == r.Id).ToList();
     }
 
     private static Dictionary<string, string> Data(string json)
@@ -139,7 +170,7 @@ internal sealed class PushWorker(IServiceScopeFactory scopes, PushOptions option
                 await using var scope = scopes.CreateAsyncScope();
                 await scope.ServiceProvider.GetRequiredService<IPushDispatcher>().DispatchPendingAsync(stoppingToken);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (!(ex is OperationCanceledException && stoppingToken.IsCancellationRequested))
             {
                 logger.LogError(ex, "Push dispatch failed");
             }

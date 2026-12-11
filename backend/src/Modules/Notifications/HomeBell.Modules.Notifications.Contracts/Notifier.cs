@@ -21,3 +21,17 @@ public interface INotificationLanguage
 {
     Task<string> ForAsync(Guid userId, Guid? tenantId, CancellationToken cancellationToken);
 }
+
+/// <summary>
+/// Drops push registrations of app installs that lost their session (forced sign-out, device transfer, revoked
+/// sessions), which cannot send <c>DELETE /v1/me/push-tokens/current</c>. Otherwise the next account signed in on
+/// that phone would receive this user's alerts. Joins the caller's unit of work when there is one.
+/// </summary>
+public interface IPushTokenCleanup
+{
+    /// <summary>Deletes this user's push tokens for these app installs.</summary>
+    Task RemoveAsync(Guid userId, IReadOnlyCollection<Guid> deviceInstallIds, CancellationToken cancellationToken);
+
+    /// <summary>Deletes every push token of this user (all sessions revoked).</summary>
+    Task RemoveAllAsync(Guid userId, CancellationToken cancellationToken);
+}
