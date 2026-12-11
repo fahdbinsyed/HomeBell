@@ -135,7 +135,7 @@ export default function PlatformUsersPage() {
                   u.status === 'active' ? 'success' : u.status === 'invited' ? 'info' : 'neutral'
                 }
               >
-                {u.status}
+                {u.status.charAt(0).toUpperCase() + u.status.slice(1)}
               </Badge>
             ),
           },

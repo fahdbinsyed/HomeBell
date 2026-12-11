@@ -308,7 +308,9 @@ export default function LiveQueuePage() {
                   {t('school.queue.sendSelected', { count: selectedRequested.length })}
                 </Button>
               )}
-              <label className={cn(control, 'flex w-[210px] items-center gap-2 px-3')}>
+              <label
+                className={cn(control, 'flex min-w-[210px] max-w-full items-center gap-2 px-3')}
+              >
                 <svg
                   width="16"
                   height="16"
@@ -323,14 +325,25 @@ export default function LiveQueuePage() {
                   <circle cx="11" cy="11" r="7" />
                   <path d="m20 20-3.5-3.5" />
                 </svg>
-                <input
-                  type="search"
-                  className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-text-muted"
-                  placeholder={t('school.queue.studentOrGuardian')}
-                  aria-label={t('school.queue.searchTheQueue')}
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
+                {/* As wide as its hint in every language (Tamil's is long), and steady while typing: an
+                    invisible copy of the hint sets the width and the input fills the same cell. */}
+                <span className="grid min-w-0 flex-1">
+                  <span
+                    aria-hidden
+                    className="invisible col-start-1 row-start-1 whitespace-pre pe-2"
+                  >
+                    {t('school.queue.studentOrGuardian')}
+                  </span>
+                  <input
+                    type="search"
+                    size={1}
+                    className="col-start-1 row-start-1 w-full min-w-0 bg-transparent outline-none placeholder:text-text-muted"
+                    placeholder={t('school.queue.studentOrGuardian')}
+                    aria-label={t('school.queue.searchTheQueue')}
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                </span>
               </label>
               <select
                 className={cn(control, 'px-3 font-bold')}

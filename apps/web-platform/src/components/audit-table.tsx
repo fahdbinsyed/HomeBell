@@ -9,7 +9,7 @@ import {
   type AuditLogPage,
   type AuditOutcome,
 } from '@homebell/contracts';
-import { auditLabel, formatDateTime } from '@homebell/copy';
+import { auditLabel, formatDateTime, t } from '@homebell/copy';
 import { Badge, Button, DataTable, Input, LoadMore, Select, useToast } from '@homebell/ui-web';
 import { messageFor, useApi, usePagedList } from '@homebell/web-core';
 
@@ -70,7 +70,10 @@ export function AuditTable({ tenantId }: { tenantId?: string }) {
           value={outcome}
           onChange={(e) => setOutcome(e.target.value as AuditOutcome | '')}
           placeholder="Any outcome"
-          options={auditOutcomeValues.map((o) => ({ value: o, label: o }))}
+          options={auditOutcomeValues.map((o) => ({
+            value: o,
+            label: t(`school.audit.outcome.${o}`),
+          }))}
         />
         <Input
           aria-label="From"
@@ -115,7 +118,7 @@ export function AuditTable({ tenantId }: { tenantId?: string }) {
                       : 'danger'
                 }
               >
-                {a.outcome}
+                {t(`school.audit.outcome.${a.outcome}`)}
               </Badge>
             ),
           },
