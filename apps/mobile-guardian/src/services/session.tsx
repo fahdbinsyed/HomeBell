@@ -17,6 +17,7 @@ import type {
   BillingService,
   DeviceIdentity,
   GuardianFeed,
+  PushToken,
   SecureStore,
 } from '@homebell/client-services';
 import { SignalRGuardianFeed } from '@homebell/client-services/signalr';
@@ -25,6 +26,7 @@ import { labels, showDraftLanguages, t } from '@homebell/copy';
 import { statusText } from '@/features/status';
 import { billing } from '@/platform/billing';
 import { currentDeviceId, deviceIdentity } from '@/platform/device';
+import { API_MODE } from '@/platform/api-mode';
 import { pushService } from '@/platform/push';
 import { secureStore } from '@/platform/secure-store';
 
@@ -59,9 +61,8 @@ export const useSession = () => {
 };
 export const useServices = () => useSession().services;
 
-const extra = (Constants.expoConfig?.extra ?? {}) as { apiMode?: string; apiBaseUrl?: string };
-const MODE =
-  (process.env.EXPO_PUBLIC_HB_API_MODE ?? extra.apiMode ?? 'mock') === 'real' ? 'real' : 'mock';
+const extra = (Constants.expoConfig?.extra ?? {}) as { apiBaseUrl?: string };
+const MODE = API_MODE;
 // Unreviewed (draft) languages only in mock and development builds; real users never see them (ADR-0022).
 showDraftLanguages(MODE === 'mock' || __DEV__);
 /** API origin; EXPO_PUBLIC_HB_API_BASE_URL overrides app.json (e.g. http://10.0.2.2:5080 on the Android emulator). */
@@ -263,6 +264,26 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, [status, mock, clearLocal, tryRefresh, me?.session.scope]);
 
+  // Push token: sent after every sign-in once notifications are allowed (the Alerts tab asks), and again
+  // whenever the OS replaces it. The API keeps one token per user and install, so repeats are harmless.
+  useEffect(() => {
+    if (status !== 'signedIn' || me?.session.scope === 'guardian.license_purchase') return;
+    let live = true;
+    const register = (token: PushToken) => {
+      if (live) void client.POST('/v1/me/push-tokens', { body: token }).catch(() => undefined);
+    };
+    void (async () => {
+      if ((await pushService.getPermission()) !== 'granted') return;
+      const token = await pushService.getToken();
+      if (token) register(token);
+    })().catch(() => undefined);
+    const sub = pushService.onTokenRefresh(register);
+    return () => {
+      live = false;
+      sub.unsubscribe();
+    };
+  }, [status, client, me?.session.scope]);
+
   const value: SessionValue = {
     status,
     me,
@@ -276,6 +297,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     },
     signOut: async (reason) => {
       try {
+        // Stop pushes to this phone first: they name children, and the call needs the session.
+        await client.DELETE('/v1/me/push-tokens/current').catch(() => undefined);
         await client.POST('/v1/auth/logout');
       } catch {
         /* signing out locally regardless */

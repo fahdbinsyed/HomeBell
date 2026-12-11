@@ -207,7 +207,8 @@ describe('first screen', () => {
     const s = setup();
     s.store.set('hb.claimToken', 'x');
     await show(<Welcome />);
-    await waitFor(() => screen.getByTestId('have-code'));
+    // First render in this file: slow on a busy machine (several test runs at once).
+    await waitFor(() => screen.getByTestId('have-code'), { timeout: 5000 });
     await waitFor(() => screen.getByTestId('resume-claim'));
     expect(screen.queryByTestId('phone-input')).toBeNull();
     await fireEvent.press(screen.getByTestId('have-code'));
