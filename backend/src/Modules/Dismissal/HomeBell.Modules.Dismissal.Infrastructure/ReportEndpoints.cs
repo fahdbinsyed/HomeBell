@@ -107,10 +107,16 @@ internal static class ReportEndpoints
                     })
                     .ToListAsync(ct))
                 .ToDictionary(x => x.GuardianId);
+            // "Last active" is all-time (not limited to the report's dates): the later of the last sign-in and the last pickup request.
+            var lastPickups = await db.Pickups.AsNoTracking().GroupBy(p => p.GuardianId)
+                .Select(x => new { GuardianId = x.Key, Last = x.Max(p => p.RequestedAt) })
+                .ToDictionaryAsync(x => x.GuardianId, x => x.Last, ct);
+            DateTimeOffset? LastActive(GuardianRosterEntry g) =>
+                lastPickups.TryGetValue(g.GuardianId, out var p) && (g.LastActiveAt is null || p > g.LastActiveAt) ? p : g.LastActiveAt;
             var rows = guardians
                 .Select(g => counts.TryGetValue(g.GuardianId, out var n)
-                    ? new GuardianActivityRowDto(g.GuardianId, g.FullName, g.Kind, g.State, n.Requests, n.Acknowledged, n.Unresolved, g.LastActiveAt)
-                    : new GuardianActivityRowDto(g.GuardianId, g.FullName, g.Kind, g.State, 0, 0, 0, g.LastActiveAt))
+                    ? new GuardianActivityRowDto(g.GuardianId, g.FullName, g.Kind, g.State, n.Requests, n.Acknowledged, n.Unresolved, LastActive(g))
+                    : new GuardianActivityRowDto(g.GuardianId, g.FullName, g.Kind, g.State, 0, 0, 0, LastActive(g)))
                 .OrderByDescending(x => x.Requests).ThenBy(x => x.FullName, StringComparer.CurrentCultureIgnoreCase).ThenBy(x => x.GuardianId)
                 .ToList();
             if (csv)

@@ -152,6 +152,7 @@ internal sealed class SignInCodes(
 
         var pending = g.State == GuardianState.PendingActivation;
         g.Activate(now);
+        g.LastActiveAt = now; // signing in with this school's code is activity at this school
         audit.Write(new AuditEntry(AuditAction.SignInCodeUsed, AuditOutcome.Success, "guardian", g.Id.ToString(),
             Data: new Dictionary<string, object?> { ["codeId"] = match.CodeId, ["model"] = model }, TenantId: match.TenantId,
             ActorIdOverride: g.UserId, ActorDisplayOverride: g.FullName));

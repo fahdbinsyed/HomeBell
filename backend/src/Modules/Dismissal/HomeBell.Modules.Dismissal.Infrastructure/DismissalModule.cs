@@ -225,6 +225,21 @@ internal sealed class PickupStats(DismissalDbContext db, ITenantContext tenant, 
             rows.Where(r => r.State == PickupRequestState.Exception).Sum(r => r.Count));
     }
 
+    public async Task<IReadOnlyDictionary<Guid, DateTimeOffset>> LastRequestByTenantAsync(CancellationToken cancellationToken)
+    {
+        using var _ = tenant.CrossTenant("platform tenant list: last activity");
+        return await db.Pickups.AsNoTracking()
+            .GroupBy(p => p.TenantId)
+            .Select(g => new { g.Key, Last = g.Max(p => p.RequestedAt) })
+            .ToDictionaryAsync(x => x.Key, x => x.Last, cancellationToken);
+    }
+
+    public async Task<DateTimeOffset?> LastRequestAsync(Guid tenantId, CancellationToken cancellationToken)
+    {
+        using var _ = tenant.Scope(tenantId);
+        return await db.Pickups.AsNoTracking().MaxAsync(p => (DateTimeOffset?)p.RequestedAt, cancellationToken);
+    }
+
     public async Task<PickupCounts> CountsAsync(Guid tenantId, DateOnly queueDate, CancellationToken cancellationToken)
     {
         using var _ = tenant.Scope(tenantId);

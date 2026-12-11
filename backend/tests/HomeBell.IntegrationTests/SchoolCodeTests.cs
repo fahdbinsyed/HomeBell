@@ -503,10 +503,13 @@ public sealed class SchoolCodeTests(SchoolCodeApiFactory factory) : IClassFixtur
         Assert.Equal(200, (await DecideAsync(primary, i.GuardianId, claimId, "approve")).Status);
         Assert.Equal("CONFLICT", (await DecideAsync(primary, i.GuardianId, claimId, "approve")).Code);
         Assert.Equal("approved", (await phone.PostAsync(ClaimStatus, new { claimToken = token }))["state"].GetString());
+        var helper = f.School.P($"/guardians/{i.GuardianId}");
+        Assert.Equal(JsonValueKind.Null, (await admin.GetAsync("/v1/t/{tenantId}/guardians/{guardianId}", helper))["lastActiveAt"].ValueKind); // approval is not the helper's activity
 
         var done = await phone.PostAsync(ClaimComplete, new { claimToken = token });
         Assert.Equal(200, done.Status);
         Assert.Equal("authenticated", done["outcome"].GetString());
+        Assert.Equal(JsonValueKind.String, (await admin.GetAsync("/v1/t/{tenantId}/guardians/{guardianId}", helper))["lastActiveAt"].ValueKind); // their sign-in is
         phone.BearerToken = done["tokens"].GetProperty("accessToken").GetString();
         Assert.Single((await phone.GetAsync("/v1/me/children"))["items"].EnumerateArray());
         Assert.Equal("INVITATION_ALREADY_USED", (await phone.PostAsync(ClaimComplete, new { claimToken = token })).Code);

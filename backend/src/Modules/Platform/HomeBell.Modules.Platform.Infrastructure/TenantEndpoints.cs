@@ -23,6 +23,7 @@ internal sealed partial class PlatformSupport(
     PlatformDbContext db,
     ISchoolStats schools,
     IGuardianStats guardians,
+    HomeBell.Modules.Dismissal.Contracts.IPickupStats pickups,
     ICurrentActor actor,
     IClock clock)
 {
@@ -58,7 +59,8 @@ internal sealed partial class PlatformSupport(
         return new TenantSubscriptionDto(sub.Id, tenantId, await VersionDtoAsync(v, ct), sub.StartsAt, sub.EndsAt, sub.BillingReference, ActorRefDto.From(sub.CreatedBy), sub.CreatedAt);
     }
 
-    public IReadOnlyList<string> Flags(Tenant t, int studentCount, int? studentLimit)
+    /// <param name="lastActivityAt">The school's last pickup request (<c>IPickupStats</c>), not <c>Tenant.LastActivityAt</c>.</param>
+    public IReadOnlyList<string> Flags(Tenant t, int studentCount, int? studentLimit, DateTimeOffset? lastActivityAt)
     {
         var flags = new List<string>();
         if (t.ExpiresAt is { } exp && exp > Now && exp - Now < TimeSpan.FromDays(14))
@@ -75,7 +77,7 @@ internal sealed partial class PlatformSupport(
         {
             flags.Add(TenantFlag.SetupIncomplete);
         }
-        else if (t.CreatedAt < Now.AddDays(-14) && (t.LastActivityAt is null || t.LastActivityAt < Now.AddDays(-14)))
+        else if (t.CreatedAt < Now.AddDays(-14) && (lastActivityAt is null || lastActivityAt < Now.AddDays(-14)))
         {
             flags.Add(TenantFlag.NoRecentActivity);
         }
@@ -88,10 +90,11 @@ internal sealed partial class PlatformSupport(
         var students = await schools.ActiveStudentsAsync(t.Id, ct);
         var g = await guardians.CountsAsync(t.Id, ct);
         var sub = await SubscriptionDtoAsync(t.Id, ct);
+        var last = await pickups.LastRequestAsync(t.Id, ct);
         var allowed = Can(P.PlatformLifecycleWrite) ? LifecycleRules.AllowedActions(t.State) : [];
         return new TenantDetailDto(
             t.Id, t.Slug, t.Name, t.State, t.OperationalMode, t.CountryCode, t.Region, sub?.PlanVersion.PlanName, t.ExpiresAt,
-            students, g.Active, t.LastActivityAt, Flags(t, students, sub?.PlanVersion.Limits.GetValueOrDefault(LimitKey.StudentsMax)), t.CreatedAt,
+            students, g.Active, last, Flags(t, students, sub?.PlanVersion.Limits.GetValueOrDefault(LimitKey.StudentsMax), last), t.CreatedAt,
             t.LegalName, t.Timezone, t.TermStart, t.TermEnd, t.DataPlacement, t.PreviousOperationalState,
             new TenantContactDto(t.ContactName, t.ContactEmail, t.ContactPhone), sub, allowed, t.UpdatedAt);
     }
@@ -115,7 +118,7 @@ internal static class TenantEndpoints
         var g = endpoints.MapGroup("/v1/platform/tenants");
 
         g.MapGet("/", async (HttpRequest req, string? q, string? flag, Guid? planId, DateTimeOffset? expiringBefore, string? sort, string? direction, int? limit, string? cursor,
-            PlatformSupport s, ISchoolStats schools, IGuardianStats guardians, CancellationToken ct) =>
+            PlatformSupport s, ISchoolStats schools, IGuardianStats guardians, HomeBell.Modules.Dismissal.Contracts.IPickupStats pickups, CancellationToken ct) =>
         {
             var states = req.Query["state"].Where(x => !string.IsNullOrEmpty(x)).Select(x => x!).ToList();
             new Validator().OneOf("sort", sort, ["name", "createdAt", "expiresAt", "lastActivityAt"]).OneOf("direction", direction, ["asc", "desc"]).ThrowIfInvalid();
@@ -125,15 +128,17 @@ internal static class TenantEndpoints
             var plans = await s.Db.Plans.AsNoTracking().ToDictionaryAsync(p => p.Id, ct);
             var students = await schools.ActiveStudentsByTenantAsync(ct);
             var active = await guardians.ActiveByTenantAsync(ct);
+            var lastActivity = await pickups.LastRequestByTenantAsync(ct);
 
             var rows = tenants.Select(t =>
             {
                 var sub = subs.FirstOrDefault(x => x.TenantId == t.Id);
                 var v = sub is null ? null : versions.FirstOrDefault(x => x.Id == sub.PlanVersionId);
                 var studentCount = students.GetValueOrDefault(t.Id);
+                DateTimeOffset? last = lastActivity.TryGetValue(t.Id, out var at) ? at : null;
                 return (Tenant: t, PlanId: v?.PlanId, Dto: new TenantSummaryDto(
                     t.Id, t.Slug, t.Name, t.State, t.OperationalMode, t.CountryCode, t.Region, v is null ? null : plans[v.PlanId].Name, t.ExpiresAt,
-                    studentCount, active.GetValueOrDefault(t.Id), t.LastActivityAt, s.Flags(t, studentCount, v?.Limits.GetValueOrDefault(LimitKey.StudentsMax)), t.CreatedAt));
+                    studentCount, active.GetValueOrDefault(t.Id), last, s.Flags(t, studentCount, v?.Limits.GetValueOrDefault(LimitKey.StudentsMax), last), t.CreatedAt));
             })
             .Where(r => states.Count == 0 || states.Contains(r.Tenant.State))
             .Where(r => string.IsNullOrWhiteSpace(q) || r.Tenant.Name.Contains(q, StringComparison.OrdinalIgnoreCase) || r.Tenant.Slug.Contains(q, StringComparison.OrdinalIgnoreCase))
@@ -145,7 +150,7 @@ internal static class TenantEndpoints
             {
                 "createdAt" => rows.OrderBy(r => r.Tenant.CreatedAt),
                 "expiresAt" => rows.OrderBy(r => r.Tenant.ExpiresAt ?? DateTimeOffset.MaxValue),
-                "lastActivityAt" => rows.OrderBy(r => r.Tenant.LastActivityAt ?? DateTimeOffset.MinValue),
+                "lastActivityAt" => rows.OrderBy(r => r.Dto.LastActivityAt ?? DateTimeOffset.MinValue),
                 _ => rows.OrderBy(r => r.Tenant.Name, StringComparer.OrdinalIgnoreCase),
             };
             if (direction == "desc")

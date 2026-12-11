@@ -57,7 +57,8 @@ public sealed record GuardianDeviceInfoDto(DeviceSummaryDto? ActiveDevice, DateT
     IReadOnlyList<GuardianCooldownOverrideDto> Overrides, int RemainingSchoolOverridesThisTerm);
 
 /// <summary>Builds the school-side Guardian view (students from Schools, device from Identity).</summary>
-internal sealed class GuardianViews(GuardiansDbContext db, IStudentDirectory students, IUserDirectory users, IDeviceTransfers transfers, TenantAccessHolder access)
+internal sealed class GuardianViews(GuardiansDbContext db, IStudentDirectory students, IUserDirectory users, IDeviceTransfers transfers, TenantAccessHolder access,
+    HomeBell.Modules.Dismissal.Contracts.IGuardianActivePickups pickups)
 {
     public bool CanSeePhone => access.Access?.Permissions.Contains(P.SchoolGuardiansWrite) == true;
 
@@ -69,11 +70,12 @@ internal sealed class GuardianViews(GuardiansDbContext db, IStudentDirectory stu
         var userIds = guardians.Select(g => g.UserId).Distinct().ToList();
         var devices = await users.ActiveDevicesAsync(userIds, ct);
         var cooldowns = await transfers.CooldownsAsync(userIds, ct);
+        var lastPickups = await pickups.LastRequestByGuardianAsync(tenantId, ids, ct);
         return guardians.Select(g => new GuardianDto(
             g.Id, g.UserId, g.Kind, g.FullName, Phone.Mask(g.Phone), CanSeePhone ? g.Phone : null, g.State, g.StateReason, g.StateChangedAt,
             links.Where(l => l.GuardianId == g.Id && studentRefs.ContainsKey(l.StudentId))
                 .Select(l => new GuardianStudentRefDto(l.StudentId, studentRefs[l.StudentId].FullName, studentRefs[l.StudentId].ClassName, l.Relationship, l.IsPrimary)).ToList(),
-            null, null, g.ActivatedAt, g.LastActiveAt,
+            null, null, g.ActivatedAt, lastPickups.TryGetValue(g.Id, out var p) && (g.LastActiveAt is null || p > g.LastActiveAt) ? p : g.LastActiveAt,
             devices.TryGetValue(g.UserId, out var d) ? new DeviceSummaryDto(d.DeviceId, d.Platform, d.Model, d.State, d.ActivatedAt, d.LastSeenAt) : null,
             cooldowns.GetValueOrDefault(g.UserId)?.LastTransferAt, cooldowns.GetValueOrDefault(g.UserId)?.NextTransferAllowedAt,
             cooldowns.GetValueOrDefault(g.UserId)?.SuspiciousTransfersLast30Days ?? 0, g.CreatedAt)).ToList();

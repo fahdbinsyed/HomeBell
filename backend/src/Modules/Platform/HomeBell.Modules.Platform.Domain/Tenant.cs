@@ -64,6 +64,10 @@ public sealed class Tenant : AggregateRoot
     /// <summary>Drives the ETag / If-Match check on PATCH.</summary>
     public DateTimeOffset UpdatedAt { get; private set; }
 
+    /// <summary>
+    /// Not read or written: the platform's "last activity" is computed from pickup requests
+    /// (<c>IPickupStats.LastRequestByTenantAsync</c>). Kept only to avoid a migration; do not start writing it.
+    /// </summary>
     public DateTimeOffset? LastActivityAt { get; set; }
 
     public string OperationalMode => TenantLifecycle.OperationalModeOf(State);

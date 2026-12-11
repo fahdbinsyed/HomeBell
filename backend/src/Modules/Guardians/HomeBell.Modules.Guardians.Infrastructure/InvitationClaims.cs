@@ -128,8 +128,11 @@ internal sealed class InvitationClaims(
         }
 
         await RequireNewAccountAsync(g.UserId, g.TenantId, cancellationToken);
-        inv.CompleteClaim(clock.UtcNow);
+        var now = clock.UtcNow;
+        inv.CompleteClaim(now);
         await db.SaveChangesAsync(cancellationToken);
+        // The invited helper's phone signs in here: activity at this school (staff edits key on UpdatedAt, which this leaves alone).
+        await db.Guardians.Where(x => x.Id == g.Id).ExecuteUpdateAsync(u => u.SetProperty(x => x.LastActiveAt, now), cancellationToken);
         return new GuardianProfileInfo(g.Id, g.TenantId, g.UserId, g.Kind, g.State, g.ValidUntil);
     }
 

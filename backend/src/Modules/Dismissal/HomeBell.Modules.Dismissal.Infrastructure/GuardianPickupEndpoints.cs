@@ -376,6 +376,22 @@ internal static class GuardianPickupEndpoints
 
 internal sealed class GuardianActivePickups(DismissalDbContext db, ITenantContext tenant, PickupViews views) : IGuardianActivePickups
 {
+    public async Task<IReadOnlyDictionary<Guid, DateTimeOffset>> LastRequestByGuardianAsync(Guid tenantId, IReadOnlyCollection<Guid> guardianIds, CancellationToken cancellationToken)
+    {
+        if (guardianIds.Count == 0)
+        {
+            return new Dictionary<Guid, DateTimeOffset>();
+        }
+
+        using var _ = tenant.Scope(tenantId);
+        var ids = guardianIds.ToList();
+        return await db.Pickups.AsNoTracking()
+            .Where(p => ids.Contains(p.GuardianId))
+            .GroupBy(p => p.GuardianId)
+            .Select(g => new { g.Key, Last = g.Max(p => p.RequestedAt) })
+            .ToDictionaryAsync(x => x.Key, x => x.Last, cancellationToken);
+    }
+
     public async Task<IReadOnlyDictionary<(Guid TenantId, Guid StudentId), object>> ActiveForUserAsync(
         Guid userId, IReadOnlyCollection<(Guid TenantId, Guid StudentId, DateOnly QueueDate)> children, CancellationToken cancellationToken)
     {
