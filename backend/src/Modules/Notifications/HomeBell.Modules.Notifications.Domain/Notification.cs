@@ -48,7 +48,7 @@ public sealed class Notification : Entity
     public void MarkPushed(DateTimeOffset at) => PushedAt ??= at;
 }
 
-/// <summary>Push registration of one app install (FCM for Android and iOS — delivery arrives in Phase 7).</summary>
+/// <summary>Push registration of one app install: an FCM token (Android) or a raw APNs token (iOS). One owner per phone.</summary>
 public sealed class PushToken : Entity
 {
     private PushToken()

@@ -3,6 +3,7 @@ using HomeBell.BuildingBlocks.Domain.Contract;
 using HomeBell.BuildingBlocks.Domain.Localization;
 using HomeBell.Modules.Guardians.Contracts;
 using HomeBell.Modules.Identity.Domain;
+using HomeBell.Modules.Notifications.Contracts;
 using HomeBell.Modules.Platform.Contracts;
 using HomeBell.Modules.Schools.Contracts;
 using Microsoft.EntityFrameworkCore;
@@ -36,6 +37,7 @@ public sealed class SessionService(
     ISessionRevocationList revocations,
     GuardianSignInSettings signIn,
     IAuditWriter audit,
+    IPushTokenCleanup pushTokens,
     IClock clock)
 {
     public async Task<(Session Session, TokenPairDto Tokens)> IssueAsync(
@@ -75,6 +77,7 @@ public sealed class SessionService(
                 session.Revoke(SessionRevokeReason.RefreshReuse, now);
                 audit.Write(new AuditEntry(AuditAction.SessionRevoked, AuditOutcome.Success, "session", session.Id.ToString(), SessionRevokeReason.RefreshReuse, ActorIdOverride: session.UserId));
                 await db.SaveChangesAsync(ct);
+                await RemovePushTokensAsync(session, ct);
                 await revocations.RevokeAsync(session.Id, ct);
             }
 
@@ -133,8 +136,13 @@ public sealed class SessionService(
         session.Revoke(reason, clock.UtcNow);
         audit.Write(new AuditEntry(AuditAction.SessionRevoked, AuditOutcome.Success, "session", session.Id.ToString(), reason));
         await db.SaveChangesAsync(ct);
+        await RemovePushTokensAsync(session, ct);
         await revocations.RevokeAsync(session.Id, ct);
     }
+
+    /// <summary>A revoked guardian session's phone gets no more pushes for this user (it may never send the DELETE).</summary>
+    private Task RemovePushTokensAsync(Session session, CancellationToken ct) =>
+        session.DeviceId is { } install ? pushTokens.RemoveAsync(session.UserId, [install], ct) : Task.CompletedTask;
 
     /// <summary>Revokes every active session of a user (password reset, account deactivation).</summary>
     public async Task RevokeAllAsync(Guid userId, string reason, CancellationToken ct)
@@ -147,6 +155,7 @@ public sealed class SessionService(
         }
 
         await db.SaveChangesAsync(ct);
+        await pushTokens.RemoveAllAsync(userId, ct); // no session left on any phone
         foreach (var s in active)
         {
             await revocations.RevokeAsync(s.Id, ct);

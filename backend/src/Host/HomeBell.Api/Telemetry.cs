@@ -34,7 +34,10 @@ internal static class Telemetry
                     o.Filter = http => !http.Request.Path.StartsWithSegments("/health");
                     o.EnrichWithHttpRequest = (activity, _) => activity.SetTag("url.query", null);
                 })
-                .AddHttpClientInstrumentation(o => o.FilterHttpRequestMessage = r => r.RequestUri?.AbsolutePath.Contains("/otlp", StringComparison.OrdinalIgnoreCase) != true)
+                // Not traced: the exporter itself, and APNs (the device token is in the URL path).
+                .AddHttpClientInstrumentation(o => o.FilterHttpRequestMessage = r => r.RequestUri is { } u
+                    && !u.AbsolutePath.Contains("/otlp", StringComparison.OrdinalIgnoreCase)
+                    && !u.Host.EndsWith("push.apple.com", StringComparison.OrdinalIgnoreCase))
                 .AddSource("Npgsql")
                 .AddOtlpExporter(o => o.Endpoint = uri))
             .WithMetrics(m => m

@@ -64,6 +64,7 @@ public sealed class DeviceTransferService(
     GuardianSignInSettings signInSettings,
     IEntitlements entitlements,
     INotifier notifier,
+    IPushTokenCleanup pushTokens,
     ISessionRevocationList revocations,
     IEnumerable<ISessionRevocationNotifier> revocationNotifiers,
     IDataProtectionProvider protection,
@@ -105,11 +106,20 @@ public sealed class DeviceTransferService(
                 d.TransferOut();
             }
 
+            var oldInstalls = old.Select(d => d.InstallId).ToHashSet();
             foreach (var s in await db.Sessions.Where(s => s.UserId == user.Id && s.Kind == SessionKind.Guardian && s.RevokedAt == null).ToListAsync(t))
             {
                 s.Revoke(SessionRevokeReason.DeviceTransfer, now);
                 revoked.Add(s.Id);
+                if (s.DeviceId is { } install)
+                {
+                    oldInstalls.Add(install);
+                }
             }
+
+            // The old phone stops getting this account's pushes now, even if it never signs out (it may be sold or handed on).
+            oldInstalls.Remove(token.InstallId);
+            await pushTokens.RemoveAsync(user.Id, oldInstalls, t);
 
             var device = new DeviceRegistration(Guid.CreateVersion7(), user.Id, token.InstallId, token.Platform, token.Model, token.OsVersion, token.AppVersion, now);
             db.Devices.Add(device);

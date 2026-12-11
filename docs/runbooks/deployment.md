@@ -78,7 +78,7 @@ lost on every restart, which is fine: the audit trail is the `audit.audit_log` t
 | `ForwardedHeaders__KnownProxies__0` / `KnownNetworks__0`                       | The load balancer's address or private subnet. Never `0.0.0.0/0`. Without it every client shares one IP for rate limits (startup warning)                                   |
 | `Telemetry__OtlpEndpoint`, `Telemetry__Region`                                 | Optional OpenTelemetry export                                                                                                                                               |
 | `Billing__GooglePlay__*`, `Billing__AppStore__*`, `Billing__DisplayPriceMinor` | Store purchases (see `docs/OVERNIGHT-2026-11-29.md`)                                                                                                                        |
-| `Notifications__Push__*`                                                       | Push outbox worker                                                                                                                                                          |
+| `Notifications__Push__*`                                                       | Push outbox worker and push providers (see [Push](#push) below)                                                                                                             |
 | `Smtp__Host`, `Smtp__Port`, `Smtp__From`                                       | Email relay for staff invitations and password resets. Defaults point at local Mailpit                                                                                      |
 | `Smtp__EnableSsl`, `Smtp__Username`, `Smtp__Password`                          | STARTTLS (usually port 587) and the relay login. Implicit TLS on port 465 is not supported                                                                                  |
 | `Smtp__OtpDelivery`                                                            | **Set to `none`**. The default `smtp` is the development stand-in that emails login codes to Mailpit                                                                        |
@@ -107,11 +107,42 @@ before the SMS goes out). A retried attempt that had in fact been delivered send
 harmless, but it costs one extra SMS. A failed welcome message can be retried at once (the 24-hour limit
 applies only to sent ones).
 
+### Push
+
+Pushes go out from the push outbox (in-app notifications). Each provider is switched on by its own settings:
+without them, those pushes are only logged (ids and type, never titles, bodies or tokens). Android and iOS can
+go live separately. Credentials go only in the server `.env` and GitHub secrets, never in the repository. A
+partial or unreadable provider setting stops the API at startup.
+
+| Setting                                                                 | Notes                                                                                                                                                                                                    |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Notifications__Push__WorkerEnabled`                                    | Default `true`. Runs the outbox worker in this process                                                                                                                                                   |
+| `Notifications__Push__SweepSeconds`, `__BatchSize`                      | Defaults 3 and 100                                                                                                                                                                                       |
+| `Notifications__Push__MaxAgeMinutes`                                    | Default 30. Older notifications are not pushed; also the FCM TTL and the APNs expiration                                                                                                                 |
+| `Notifications__Push__Fcm__ServiceAccountJson`                          | Android (`fcm` tokens). The Firebase service account key file: base64 of the whole JSON file (`base64 -w0 key.json`) or the JSON on one line. Needs the Firebase Cloud Messaging API (V1) on the project |
+| `Notifications__Push__Fcm__ServiceAccountFile`                          | Or a path to that file (a mounted secret)                                                                                                                                                                |
+| `Notifications__Push__Apns__PrivateKey`                                 | iOS (`apns` tokens). The APNs auth key (.p8): base64 of the file (`base64 -w0 AuthKey_XXXX.p8`) or its PEM text with newlines written as `\n`                                                            |
+| `Notifications__Push__Apns__PrivateKeyFile`                             | Or a path to the .p8 file                                                                                                                                                                                |
+| `Notifications__Push__Apns__KeyId`, `Notifications__Push__Apns__TeamId` | The key's 10-character Key ID and the Apple Team ID. Both required with the key                                                                                                                          |
+| `Notifications__Push__Apns__BundleId`                                   | Default `com.neuxplus.homebell.uat` (the apns-topic). Set it for the production app id                                                                                                                   |
+| `Notifications__Push__Apns__Production`                                 | Default `true` (api.push.apple.com): EAS internal, TestFlight and store builds. `false` (sandbox) only for development builds                                                                            |
+
+**APNs environment must match the build.** A device token from a development build sent to production (or the
+reverse) gets `BadDeviceToken`, and the server then deletes that registration as invalid. The app registers
+again at its next sign-in.
+
+Tokens the provider reports as gone (FCM `UNREGISTERED` or a bad token; APNs 410, `BadDeviceToken`,
+`DeviceTokenNotForTopic`) are deleted. Other failures (quota, 5xx, a payload error) leave the registration;
+that push is not retried (the in-app notification remains). A phone's registration belongs to the account
+that registered it last, and it is removed when that phone's session is revoked (logout, device transfer,
+admin revoke, account deactivation).
+
 ### Not available yet
 
 - **SMS adapters**: the sending pipeline (templates, retries, masked logging) exists, but no STC or Jio
   adapter does. Until one is added, guardians cannot sign in.
-- **Push**: only the logging sender exists (FCM needs the Firebase service account).
+- **Push credentials**: the FCM and APNs senders exist but need the Firebase service account and the APNs
+  key (see [Push](#push)); until then pushes are only logged.
 
 ## Web app configuration
 
