@@ -470,6 +470,11 @@ internal sealed class GuardianInvitations(GuardiansDbContext db, ITenantContext 
 
         inv.Redeem(userId, now);
         g.Activate(now);
+        if (byInvitedPerson)
+        {
+            g.LastActiveAt = now; // the invited helper signing in at this school
+        }
+
         g.SetValidity(g.ValidityMode ?? LicenseValidityMode.Permanent, now, until, days, now);
         audit.Write(new AuditEntry(AuditAction.InvitationRedeemed, AuditOutcome.Success, "guardian", g.Id.ToString(), TenantId: inv.TenantId,
             ActorIdOverride: byInvitedPerson ? userId : null, ActorDisplayOverride: byInvitedPerson ? g.FullName : null));

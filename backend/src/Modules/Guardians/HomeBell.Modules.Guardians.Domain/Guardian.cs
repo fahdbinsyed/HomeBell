@@ -50,6 +50,10 @@ public sealed class Guardian : AggregateRoot, ITenantOwned
     /// <summary>Last pickup this guardian acknowledged (shown to the primary guardian for delegates).</summary>
     public DateTimeOffset? LastPickupAt { get; private set; }
 
+    /// <summary>
+    /// Last school-code sign-in at this school. Screens show the later of this and the guardian's last pickup request,
+    /// which is looked up when read so dismissal never writes to this row.
+    /// </summary>
     public DateTimeOffset? LastActiveAt { get; set; }
 
     public DateTimeOffset? ValidUntil { get; set; }

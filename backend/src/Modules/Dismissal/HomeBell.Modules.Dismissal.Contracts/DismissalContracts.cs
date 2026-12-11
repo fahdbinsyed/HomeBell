@@ -48,4 +48,10 @@ public interface IGuardianActivePickups
     /// <returns>Keyed by (tenantId, studentId); values are contract <c>GuardianPickupRequest</c> objects.</returns>
     Task<IReadOnlyDictionary<(Guid TenantId, Guid StudentId), object>> ActiveForUserAsync(
         Guid userId, IReadOnlyCollection<(Guid TenantId, Guid StudentId, DateOnly QueueDate)> children, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// When each guardian (a per-school guardian row) last asked for a pickup at this school, for "last active".
+    /// Computed when read so nothing is written to the guardian row during dismissal. Guardians with no requests are left out.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, DateTimeOffset>> LastRequestByGuardianAsync(Guid tenantId, IReadOnlyCollection<Guid> guardianIds, CancellationToken cancellationToken);
 }
