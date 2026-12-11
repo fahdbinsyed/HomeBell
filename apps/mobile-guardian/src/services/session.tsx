@@ -28,6 +28,7 @@ import { billing } from '@/platform/billing';
 import { currentDeviceId, deviceIdentity } from '@/platform/device';
 import { API_MODE } from '@/platform/api-mode';
 import { pushService } from '@/platform/push';
+import { keepPushRegistered } from '@/platform/push-registration';
 import { secureStore } from '@/platform/secure-store';
 
 type Status = 'loading' | 'signedOut' | 'signedIn';
@@ -264,24 +265,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, [status, mock, clearLocal, tryRefresh, me?.session.scope]);
 
-  // Push token: sent after every sign-in once notifications are allowed (the Alerts tab asks), and again
-  // whenever the OS replaces it. The API keeps one token per user and install, so repeats are harmless.
+  // Push token: sent on every launch and sign-in, every return to the foreground, and whenever the OS
+  // replaces it, once notifications are allowed (the Alerts tab asks). See keepPushRegistered.
   useEffect(() => {
     if (status !== 'signedIn' || me?.session.scope === 'guardian.license_purchase') return;
-    let live = true;
-    const register = (token: PushToken) => {
-      if (live) void client.POST('/v1/me/push-tokens', { body: token }).catch(() => undefined);
-    };
-    void (async () => {
-      if ((await pushService.getPermission()) !== 'granted') return;
-      const token = await pushService.getToken();
-      if (token) register(token);
-    })().catch(() => undefined);
-    const sub = pushService.onTokenRefresh(register);
-    return () => {
-      live = false;
-      sub.unsubscribe();
-    };
+    const keep = keepPushRegistered(pushService, AppState, (token: PushToken) => {
+      void client.POST('/v1/me/push-tokens', { body: token }).catch(() => undefined);
+    });
+    return () => keep.stop();
   }, [status, client, me?.session.scope]);
 
   const value: SessionValue = {
