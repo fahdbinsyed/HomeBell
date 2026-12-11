@@ -2,6 +2,49 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "api",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": [
+        "run",
+        "--project",
+        "backend/src/Host/HomeBell.Api",
+        "--launch-profile",
+        "http"
+      ],
+      "port": 5080
+    },
+    {
+      "name": "api-otp",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": [
+        "run",
+        "--project",
+        "backend/src/Host/HomeBell.Api",
+        "--launch-profile",
+        "http"
+      ],
+      "port": 5080,
+      "env": { "GuardianSignIn__Method": "otp" }
+    },
+    {
+      "name": "mobile-guardian-real",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@homebell/mobile-guardian",
+        "exec",
+        "expo",
+        "start",
+        "--android"
+      ],
+      "port": 8081,
+      "env": {
+        "CI": "1",
+        "EXPO_PUBLIC_HB_API_MODE": "real",
+        "EXPO_PUBLIC_HB_API_BASE_URL": "http://10.0.2.2:5080"
+      }
+    },
+    {
       "name": "web-school",
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["--filter", "@homebell/web-school", "dev"],

@@ -135,7 +135,7 @@ class only) and is a later choice. Platform staff cannot issue codes for guardia
      existing override (reason, 2 per term).
 3. **Database and server**: `guardian_sign_in_code` in the Guardians module, tenant-owned with row-level security,
    reached by Identity through an interface (as `IGuardianInvitations`); clean-up worker; audit; cross-school rule:
-   done. `GuardianSignIn:Method` (`otp` default, `school_code`) chooses the method per deployment. Choices made here:
+   done. `GuardianSignIn:Method` (`school_code` default since 2026-12-11, `otp`) chooses the method per deployment. Choices made here:
    - wrong tries are counted before comparing, outside the transaction, so an error answer cannot undo them;
    - a wrong number counts against every open desk code of that phone number;
    - the conflict token of a school code remembers its school and is checked again at the transfer;
