@@ -1,6 +1,12 @@
 <Project>
   <!-- Central package management. Versions pinned; .NET 10 LTS line (ADR-0015). -->
+  <PropertyGroup>
+    <!-- Lets a version below also raise an indirect dependency (security fixes). -->
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
   <ItemGroup>
+    <!-- Indirect, through Microsoft.IdentityModel.Tokens: CVE-2026-128145 (GHSA-jhxf-6qff-p2jg), fixed in 10.0.16 -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <!-- Persistence -->
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.15" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.15" />
