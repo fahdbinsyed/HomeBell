@@ -200,7 +200,7 @@ export const en = {
         max_per_student: 'Additional guardians per child',
       },
       otp: {
-        daily_budget: 'Daily SMS codes',
+        daily_budget: 'SMS sign-in codes per day (not used)',
       },
       imports: {
         max_rows: 'Rows per import',
@@ -918,6 +918,11 @@ export const en = {
   },
   /** Shared web parts (school portal and owner panel; the owner panel stays English). */
   web: {
+    notFound: {
+      title: 'Page not found',
+      text: 'This address does not match any page. Check the link, or go back to the start.',
+      home: 'Go to the start',
+    },
     shell: {
       openNav: 'Open navigation',
       closeNav: 'Close navigation',

@@ -160,6 +160,8 @@ export default function GuardiansPage() {
               {
                 key: 'n',
                 header: t('school.guardians.guardian'),
+                // Keep short names on one line; the children column takes the wrapping instead.
+                className: 'min-w-36',
                 cell: (g) => (
                   <>
                     <bdi className="block font-bold">{g.fullName}</bdi>

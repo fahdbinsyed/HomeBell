@@ -1,5 +1,5 @@
 'use client';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLink } from './surfaces';
 import { t } from '@homebell/copy';
 
@@ -21,7 +21,10 @@ const initialsOf = (name: string) =>
     .filter((_, i, all) => i === 0 || i === all.length - 1)
     .join('');
 
-/** App shell: one top bar with the navigation; drawer on small screens; skip link; banner slot. */
+/**
+ * App shell: one top bar with the navigation; drawer on small screens, and also on wide ones when the
+ * menu does not fit on one row (long labels, such as Tamil); skip link; banner slot.
+ */
 export function AppShell({
   brand,
   nav,
@@ -42,6 +45,19 @@ export function AppShell({
   tone?: 'light' | 'dark';
 }) {
   const [open, setOpen] = useState(false);
+  // True when the one-row menu overflows; the menu button and drawer take over.
+  const [compact, setCompact] = useState(false);
+  const navRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = navRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    // The menu stays laid out (hidden) while compact, so it can be measured again on resize.
+    const check = () => setCompact(el.scrollWidth > el.clientWidth + 1);
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    check();
+    return () => ro.disconnect();
+  }, [nav]);
   const Link = useLink();
   const darkBar = tone === 'dark';
   const links = (bar: boolean) =>
@@ -88,7 +104,7 @@ export function AppShell({
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="rounded-md p-2 lg:hidden"
+            className={cx('rounded-md p-2', !compact && 'lg:hidden')}
             aria-label={t('web.shell.openNav')}
           >
             <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden>
@@ -101,7 +117,17 @@ export function AppShell({
             </svg>
           </button>
           {brand}
-          <nav aria-label={t('web.shell.main')} className="hidden flex-1 flex-wrap gap-0.5 lg:flex">
+          <nav
+            ref={navRef}
+            aria-label={t('web.shell.main')}
+            aria-hidden={compact || undefined}
+            inert={compact}
+            className={cx(
+              // Padding with a matching negative margin keeps focus rings clear of the overflow clip.
+              '-m-1 hidden min-w-0 flex-1 flex-nowrap gap-0.5 overflow-hidden p-1 lg:flex',
+              compact && 'invisible',
+            )}
+          >
             {links(true)}
           </nav>
           {user && (
@@ -123,7 +149,7 @@ export function AppShell({
       </header>
       {open && (
         <div
-          className="fixed inset-0 z-40 lg:hidden"
+          className={cx('fixed inset-0 z-40', !compact && 'lg:hidden')}
           role="dialog"
           aria-modal="true"
           aria-label={t('web.shell.navigation')}
@@ -235,5 +261,19 @@ export function Logo({
         )}
       </span>
     </span>
+  );
+}
+
+/** "Page not found", in the app's own look (Next.js shows a plain black page otherwise). */
+export function NotFoundPage({ brand, homeHref = '/' }: { brand: ReactNode; homeHref?: string }) {
+  return (
+    <AuthLayout brand={brand} title={t('web.notFound.title')} subtitle={t('web.notFound.text')}>
+      <a
+        href={homeHref}
+        className="inline-flex h-[42px] items-center justify-center rounded-md border border-transparent bg-primary px-4 text-sm font-bold text-primary-text hover:bg-primary-hover"
+      >
+        {t('web.notFound.home')}
+      </a>
+    </AuthLayout>
   );
 }

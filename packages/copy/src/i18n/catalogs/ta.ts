@@ -177,7 +177,7 @@ export const ta: Catalog = {
         max_per_student: 'ஒரு குழந்தைக்குக் கூடுதல் பாதுகாவலர்கள்',
       },
       otp: {
-        daily_budget: 'தினசரி SMS குறியீடுகள்',
+        daily_budget: 'தினசரி SMS உள்நுழைவுக் குறியீடுகள் (பயன்படுத்தப்படவில்லை)',
       },
       imports: {
         max_rows: 'ஒரு இறக்குமதிக்கு வரிசைகள்',
@@ -899,6 +899,11 @@ export const ta: Catalog = {
   },
   /** Shared web parts (school portal; the owner panel stays English). DRAFT. */
   web: {
+    notFound: {
+      title: 'பக்கம் கிடைக்கவில்லை',
+      text: 'இந்த முகவரிக்கு எந்தப் பக்கமும் இல்லை. இணைப்பைச் சரிபார்க்கவும், அல்லது தொடக்கத்துக்குத் திரும்பவும்.',
+      home: 'தொடக்கத்துக்குச் செல்',
+    },
     shell: {
       openNav: 'வழிசெலுத்தலைத் திற',
       closeNav: 'வழிசெலுத்தலை மூடு',

@@ -162,7 +162,11 @@ export function ClassesManager() {
                 value={newClass}
                 onChange={(e) => setNewClass(e.target.value)}
               />
-              <Button type="submit" loading={addClass.isPending}>
+              <Button
+                type="submit"
+                loading={addClass.isPending}
+                className="shrink-0 whitespace-nowrap"
+              >
                 {t('school.classes.addClass')}
               </Button>
             </form>

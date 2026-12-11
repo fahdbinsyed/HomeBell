@@ -176,7 +176,7 @@ export default function PlansPage() {
           ),
     onSuccess: (v) => {
       void qc.invalidateQueries({ queryKey: keys.plans });
-      toast(`${v.planName} v${v.version} ${v.status}`);
+      toast(`${v.planName} v${v.version} ${v.status.charAt(0).toUpperCase() + v.status.slice(1)}`);
     },
     onError: (e) => toast(messageFor(e), 'danger'),
   });
@@ -242,7 +242,9 @@ export default function PlansPage() {
                     >
                       <div className="flex flex-wrap items-center gap-3">
                         <span className="font-medium">v{v.version}</span>
-                        <Badge tone={STATUS_TONE[v.status]}>{v.status}</Badge>
+                        <Badge tone={STATUS_TONE[v.status]}>
+                          {v.status.charAt(0).toUpperCase() + v.status.slice(1)}
+                        </Badge>
                         <span className="text-sm">{formatMoney(v.price)} / year</span>
                         <span className="text-xs text-text-muted">
                           {formatNumber(v.limits['students.max'])} students ·{' '}

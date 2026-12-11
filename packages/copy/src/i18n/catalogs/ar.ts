@@ -181,7 +181,7 @@ export const ar: Catalog = {
         max_per_student: 'أولياء الأمور الإضافيون لكل طالب',
       },
       otp: {
-        daily_budget: 'رموز الرسائل النصية اليومية',
+        daily_budget: 'رموز الدخول عبر الرسائل النصية يوميًا (غير مستخدمة)',
       },
       imports: {
         max_rows: 'الصفوف لكل استيراد',
@@ -895,6 +895,11 @@ export const ar: Catalog = {
   },
   /** Shared web parts (school portal; the owner panel stays English). DRAFT. */
   web: {
+    notFound: {
+      title: 'الصفحة غير موجودة',
+      text: 'هذا العنوان لا يطابق أي صفحة. تحقّق من الرابط، أو عُد إلى البداية.',
+      home: 'العودة إلى البداية',
+    },
     shell: {
       openNav: 'فتح القائمة',
       closeNav: 'إغلاق القائمة',

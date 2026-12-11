@@ -50,18 +50,23 @@ function Picker({ me }: { me: Me }) {
             <li key={m.membershipId}>
               <Button
                 variant="secondary"
-                className="h-auto w-full justify-between py-3"
+                className="h-auto w-full py-3"
                 onClick={() => router.push(target(m.tenantId))}
               >
-                <span className="text-start">
-                  <span className="block font-bold">{m.tenantName}</span>
-                  <span className="block text-xs text-text-muted">{labels.schoolRole[m.role]}</span>
+                {/* The Button centres its content; this row spreads it: name at the start, badge at the end. */}
+                <span className="flex w-full items-center justify-between gap-3">
+                  <span className="text-start">
+                    <span className="block font-bold">{m.tenantName}</span>
+                    <span className="block text-xs text-text-muted">
+                      {labels.schoolRole[m.role]}
+                    </span>
+                  </span>
+                  <StateBadge
+                    group="tenant"
+                    value={m.tenantState}
+                    label={labels.tenantState[m.tenantState]}
+                  />
                 </span>
-                <StateBadge
-                  group="tenant"
-                  value={m.tenantState}
-                  label={labels.tenantState[m.tenantState]}
-                />
               </Button>
             </li>
           ))}
