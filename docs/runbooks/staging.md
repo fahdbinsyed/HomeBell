@@ -50,6 +50,18 @@ Every secret is new for this environment (commands are in `.env.example`). Keep 
 password manager: losing `HB_OTP_HASH_KEY` invalidates every printed school code, and losing
 `HB_AUTH_SIGNING_KEY_PEM` signs everyone out.
 
+Email goes through **Resend** (SMTP relay). In Resend, add and verify the sending domain (it shows the DNS
+records to add), then create an API key with sending access only. In `.env`:
+
+| Name               | Value                                          |
+| ------------------ | ---------------------------------------------- |
+| `HB_SMTP_HOST`     | `smtp.resend.com`                              |
+| `HB_SMTP_PORT`     | `587`                                          |
+| `HB_SMTP_STARTTLS` | `true`                                         |
+| `HB_SMTP_USERNAME` | `resend`                                       |
+| `HB_SMTP_PASSWORD` | the Resend API key (secret)                    |
+| `HB_SMTP_FROM`     | `HomeBell Staging <no-reply@staging.<domain>>` |
+
 `HB_LANGUAGES_ALLOW_DRAFTS`: `false` shows English only. Set `true` only if the UAT should cover the
 unreviewed Arabic and Tamil drafts, and tell the testers they are drafts.
 
