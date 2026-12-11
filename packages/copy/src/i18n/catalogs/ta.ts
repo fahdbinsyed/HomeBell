@@ -865,6 +865,7 @@ export const ta: Catalog = {
       statusTitle: '{name}: {state}',
       accessChanged: 'அணுகல் மாறியது',
       accessNow: 'உங்கள் அணுகல் இப்போது: {state}.',
+      channelName: 'பிக்கப் தகவல்கள்',
     },
   },
   /** TV display (plan 15, step 4.3). DRAFT. */

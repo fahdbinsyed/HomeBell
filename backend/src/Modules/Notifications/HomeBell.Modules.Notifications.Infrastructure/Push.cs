@@ -28,8 +28,9 @@ public sealed record PushMessage(Guid NotificationId, string Provider, string To
 public sealed record PushResult(bool Delivered, bool TokenInvalid = false);
 
 /// <summary>
-/// Push delivery provider. The logging sender is the default until FCM credentials exist (Phase 7: FCM for
-/// Android and iOS, the APNs key configured in Firebase); an FCM sender implements this interface.
+/// Push delivery provider. The logging sender is the default until provider credentials exist. The guardian
+/// app registers raw device tokens: <c>fcm</c> on Android and <c>apns</c> on iOS, so real delivery needs an
+/// FCM sender and an APNs sender behind this interface (UAT phase 3).
 /// </summary>
 public interface IPushSender
 {

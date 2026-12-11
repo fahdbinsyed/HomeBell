@@ -17,7 +17,7 @@ export interface IncomingPush {
 
 export type PushPermission = 'granted' | 'denied' | 'undetermined';
 
-/** Mock (Phase 1) → FCM via provider abstraction (Phase 7). */
+/** Mock in mock mode; in real mode the device token (fcm on Android, apns on iOS) and system notifications. */
 export interface PushService {
   getPermission(): Promise<PushPermission>;
   requestPermission(): Promise<PushPermission>;

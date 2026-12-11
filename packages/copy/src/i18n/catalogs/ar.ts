@@ -858,6 +858,7 @@ export const ar: Catalog = {
       statusTitle: '{name}: {state}',
       accessChanged: 'تغيّر الوصول',
       accessNow: 'أصبح وصولك الآن: {state}.',
+      channelName: 'تحديثات الاستلام',
     },
   },
   /** TV display (plan 15, step 4.3). DRAFT. */

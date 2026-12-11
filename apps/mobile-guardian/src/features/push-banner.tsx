@@ -7,7 +7,24 @@ import { pushService } from '@/platform/push';
 import { Text } from '@/ui/components';
 import { useTheme } from '@/ui/theme';
 
-/** In-app banner for Phase 1 mock pushes (FCM on Android and iOS replaces the transport in Phase 7). */
+/** Opens the screen a push is about. */
+function openPush(push: IncomingPush) {
+  if (push.data.pickupRequestId)
+    router.push({
+      pathname: '/pickup/[requestId]',
+      params: { requestId: push.data.pickupRequestId },
+    });
+  else if (push.type === 'phone_approval_needed' && push.data.guardianId)
+    router.push({
+      pathname: '/family/[guardianId]',
+      params: { guardianId: push.data.guardianId },
+    });
+}
+
+/**
+ * In-app banner for updates while the app is open. A tapped system notification (`opened`) skips the
+ * banner and opens its screen.
+ */
 export function PushBannerHost() {
   const [push, setPush] = useState<IncomingPush | null>(null);
   const insets = useSafeAreaInsets();
@@ -15,6 +32,7 @@ export function PushBannerHost() {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const sub = pushService.onPush((p) => {
+      if (p.opened) return openPush(p);
       setPush(p);
       clearTimeout(timer);
       timer = setTimeout(() => setPush(null), 5000);
@@ -35,16 +53,7 @@ export function PushBannerHost() {
         accessibilityLabel={`${push.title}. ${push.body}`}
         onPress={() => {
           setPush(null);
-          if (push.data.pickupRequestId)
-            router.push({
-              pathname: '/pickup/[requestId]',
-              params: { requestId: push.data.pickupRequestId },
-            });
-          else if (push.type === 'phone_approval_needed' && push.data.guardianId)
-            router.push({
-              pathname: '/family/[guardianId]',
-              params: { guardianId: push.data.guardianId },
-            });
+          openPush(push);
         }}
         style={{
           backgroundColor: c.surface,

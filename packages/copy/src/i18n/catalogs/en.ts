@@ -884,6 +884,7 @@ export const en = {
       statusTitle: '{name}: {state}',
       accessChanged: 'Access changed',
       accessNow: 'Your access is now {state}.',
+      channelName: 'Pickup updates',
     },
   },
   /** TV display (plan 15, step 4.3). */
