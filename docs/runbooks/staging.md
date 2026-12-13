@@ -136,5 +136,5 @@ Migrations are not rolled back; keep them additive (see deployment.md).
 
 ## Not covered here
 
-The UAT app builds and the link files are in [uat-app.md](uat-app.md). Push notifications (phase 3) and
-store purchases are not covered; schools can grant guardian seats for UAT.
+The UAT app builds, the link files and the push keys (Firebase and APNs) are in [uat-app.md](uat-app.md).
+Store purchases are not covered; schools can grant guardian seats for UAT.

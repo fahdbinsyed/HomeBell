@@ -31,6 +31,11 @@ x-api-env: &api-env
   StaffAuth__SchoolWebBaseUrl: https://${HB_SCHOOL_HOST:?}
   StaffAuth__PlatformWebBaseUrl: https://${HB_PLATFORM_HOST:?}
   Dismissal__DisplayOrigins__0: https://${HB_DISPLAY_HOST:?}
+  # Push to the UAT app. Each platform left empty only logs its pushes (docs/runbooks/uat-app.md).
+  Notifications__Push__Fcm__ServiceAccountJson: ${HB_FCM_SERVICE_ACCOUNT_BASE64:-}
+  Notifications__Push__Apns__PrivateKey: ${HB_APNS_KEY_BASE64:-}
+  Notifications__Push__Apns__KeyId: ${HB_APNS_KEY_ID:-}
+  Notifications__Push__Apns__TeamId: ${HB_APNS_TEAM_ID:-}
   # Only the containers on this network (Caddy and the web apps) may set the client address.
   ForwardedHeaders__KnownNetworks__0: 172.30.0.0/24
 
