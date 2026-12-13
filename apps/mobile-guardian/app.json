@@ -92,8 +92,18 @@
     },
     "extra": {
       "apiMode": "mock",
-      "apiBaseUrl": "https://api.homebell.app"
+      "apiBaseUrl": "https://api.homebell.app",
+      "eas": {
+        "projectId": "98e70507-b8e1-4fe4-9eeb-07d83f7493b7"
+      }
     },
-    "platforms": ["ios", "android"]
+    "platforms": ["ios", "android"],
+    "owner": "fahddev",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/98e70507-b8e1-4fe4-9eeb-07d83f7493b7"
+    }
   }
 }
