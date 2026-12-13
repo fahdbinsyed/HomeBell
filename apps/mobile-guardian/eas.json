@@ -21,6 +21,7 @@
     },
     "uat": {
       "channel": "uat",
+      "environment": "preview",
       "env": { "APP_VARIANT": "uat", "EXPO_PUBLIC_HB_API_MODE": "real" }
     },
     "uat-android": {

@@ -63,10 +63,59 @@ Check on a phone: send yourself a sign-in link from the school portal and tap it
 should open HomeBell UAT. If it opens the browser, the page there explains what to do. The code after `#`
 never reaches the server, in the app or in the browser.
 
+## Push notifications
+
+The API sends pushes itself: Android through Firebase Cloud Messaging, iOS straight to Apple (APNs). There
+is **no SDK to download or add**: `expo-notifications` is already in the app. Android needs one Firebase file
+in the build; iOS needs no Firebase file at all.
+
+**Firebase (Android)**
+
+1. In the [Firebase console](https://console.firebase.google.com), create a project (for example
+   `homebell-staging`). Analytics can stay off.
+2. **Add app → Android**, package name exactly `com.neuxplus.homebell.uat`. Download **google-services.json**.
+   Skip the "Add Firebase SDK" step: Expo does that part.
+3. Give the file to EAS: on [expo.dev](https://expo.dev), open the project, **Project settings →
+   Environment variables → Add variables**. Name `GOOGLE_SERVICES_JSON`, type **File** (upload
+   `google-services.json`), environment **preview**, visibility **Secret**.
+
+   The UAT builds use the `preview` environment (`eas.json`). An Android UAT build stops with a clear error
+   if the variable is missing. Do not commit the file (it is in `.gitignore`).
+
+4. **Project settings → Service accounts → Generate new private key.** This downloads a JSON key: it is a
+   secret. Do not upload it to Expo; Expo's "FCM V1 key" setting is not used, because HomeBell does not send
+   through Expo's push service.
+
+**Apple (iOS)**
+
+5. In the Apple Developer account, **Keys → +**, tick **Apple Push Notifications service (APNs)**, download
+   the `.p8` file (only once) and note its **Key ID** and your **Team ID**.
+
+**Staging server**
+
+6. Copy the two secret files to the server (for example with `scp`), turn each into one line and paste it
+   into `~/homebell-staging/.env` (see [`.env.example`](../../infra/staging/.env.example)):
+
+   ```sh
+   base64 -w0 firebase-key.json        # → HB_FCM_SERVICE_ACCOUNT_BASE64
+   base64 -w0 AuthKey_XXXXXXXXXX.p8    # → HB_APNS_KEY_BASE64, plus HB_APNS_KEY_ID and HB_APNS_TEAM_ID
+   ```
+
+   Then delete the copies on the server, restart the API and check it started:
+
+   ```sh
+   cd ~/homebell-staging && docker compose up -d api && docker compose logs --tail 50 api
+   ```
+
+   A bad Firebase key stops the API at start; a bad APNs key shows an error in the API logs when the push
+   worker starts. Both name the setting. A platform left empty only logs its pushes, so Android and iOS can
+   go live separately. The API sends to production APNs, which is right for EAS internal and TestFlight builds.
+
+**Check:** build and install the app (above), sign in, close the app, then request a pickup and mark it
+from the school portal queue. The phone should get the notification.
+
 ## Not in the UAT app yet
 
-- **Push notifications** (UAT phase 3): pickups update while the app is open, but nothing arrives while it
-  is closed.
 - **Paid seats**: the school grants additional-guardian seats for UAT.
 - The Maestro flows in `apps/mobile-guardian/e2e/` use the mock data and the real app's ID, so they do not
   run against the UAT app.
