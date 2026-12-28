@@ -6,7 +6,7 @@ appId: com.neuxplus.homebell
     clearState: true
 - tapOn:
     id: phone-input
-- inputText: '+15550100001'
+- inputText: '+966500000001'
 - tapOn:
     id: send-code
 - tapOn:

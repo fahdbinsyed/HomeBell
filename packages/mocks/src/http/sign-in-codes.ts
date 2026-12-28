@@ -56,6 +56,7 @@ export function requireMethod(ctx: MockContext, method: 'otp' | 'school_code'): 
 export function signInCodeHandlers(ctx: MockContext) {
   const db = ctx.db;
   const T = '*/v1/t/:tenantId';
+  const demo = () => !!ctx.scenario.flags?.demoCodes;
   const codes = (): SignInCodeRecord[] => (db.state.signInCodes ??= []);
   const stateOf = (c: SignInCodeRecord): SignInCode['state'] =>
     c.state === 'open' && c.expiresAt <= db.nowIso() ? 'expired' : c.state;
@@ -142,7 +143,7 @@ export function signInCodeHandlers(ctx: MockContext) {
   };
 
   const wrongTry = (c: SignInCodeRecord) => {
-    if (++c.wrong >= MAX_WRONG) c.state = 'locked';
+    if (++c.wrong >= MAX_WRONG && !demo()) c.state = 'locked';
     db.audit({
       tenantId: c.tenantId,
       action: 'sign_in_code.failed',
@@ -181,11 +182,11 @@ export function signInCodeHandlers(ctx: MockContext) {
   const usable = (c: SignInCodeRecord): GuardianRecord | null => {
     if (c.kind === 'move') return null;
     const g = db.state.guardians.find((x) => x.id === c.guardianId);
-    return g && issuable(g) ? g : INVALID();
+    return g && (issuable(g) || demo()) ? g : INVALID();
   };
 
   const use = (c: SignInCodeRecord, model: string | null) => {
-    c.state = 'used';
+    if (!demo()) c.state = 'used';
     c.usedAt = db.nowIso();
     c.usedOnModel = model;
     const user = db.user(c.userId)!;
@@ -366,7 +367,7 @@ export function signInCodeHandlers(ctx: MockContext) {
         const g = usable(c);
         // A school code never opens an account that another school also uses. The code stays open, so the
         // guardian can still add it from inside the account.
-        if (g && profilesOf(g.userId).some((p) => p.tenantId !== g.tenantId))
+        if (!demo() && g && profilesOf(g.userId).some((p) => p.tenantId !== g.tenantId))
           return fail('SIGN_IN_CODE_NEEDS_SUPPORT');
         use(c, b.device.model);
         const activated = g && activate(g) ? [g.id] : [];

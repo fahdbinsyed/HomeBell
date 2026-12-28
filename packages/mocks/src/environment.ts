@@ -24,7 +24,14 @@ import {
   startSimulator,
   type SimulatorOptions,
 } from './realtime';
-import { scenarioById, SCENARIOS, type MockApp, type Scenario } from './scenarios';
+import {
+  demoScenarios,
+  onDemo,
+  scenarioById,
+  SCENARIOS,
+  type MockApp,
+  type Scenario,
+} from './scenarios';
 
 export interface KeyValueStore {
   get(key: string): string | null;
@@ -39,6 +46,8 @@ export interface MockEnvironmentOptions {
   /** Session-scoped storage for the simulated BFF session (e.g. sessionStorage). */
   sessionStore?: KeyValueStore | null;
   simulator?: SimulatorOptions | false;
+  /** Scenario to start in when the store has none saved. With `demo`, every scenario keeps school codes. */
+  defaultScenario?: string;
 }
 
 export interface MockEnvironment {
@@ -141,8 +150,11 @@ export function createMockEnvironment(opts: MockEnvironmentOptions): MockEnviron
       }
     : null;
 
+  const isDemo = opts.defaultScenario === 'demo';
+  const pick = (id: string) => (isDemo ? onDemo(scenarioById(id)) : scenarioById(id));
   const db = new MockDb(createSeed, persistence);
   const ctx = createContext(db, opts.store?.get(`${prefix}.scenario`) ?? 'default');
+  if (isDemo) ctx.scenario = pick(ctx.scenario.id);
   ctx.webSessionId = opts.sessionStore?.get(`${prefix}.session`) ?? null;
   ctx.onWebSessionChange = (id) =>
     id
@@ -157,10 +169,10 @@ export function createMockEnvironment(opts: MockEnvironmentOptions): MockEnviron
     ctx,
     handlers,
     fetch: createMockFetch(ctx, handlers),
-    scenarios: SCENARIOS.filter((s) => s.apps.includes(opts.app)),
+    scenarios: (isDemo ? demoScenarios() : SCENARIOS).filter((s) => s.apps.includes(opts.app)),
     currentScenario: () => ctx.scenario,
     setScenario(id) {
-      ctx.scenario = scenarioById(id);
+      ctx.scenario = pick(id);
       opts.store?.set(`${prefix}.scenario`, ctx.scenario.id);
       db.reset();
       ctx.scenario.apply?.(db);
@@ -231,5 +243,7 @@ export function createMockEnvironment(opts: MockEnvironmentOptions): MockEnviron
       stopSim = () => {};
     },
   };
+  if (opts.defaultScenario && !opts.store?.get(`${prefix}.scenario`))
+    env.setScenario(opts.defaultScenario);
   return env;
 }

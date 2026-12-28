@@ -11,6 +11,7 @@ export default function DeveloperScreen() {
   const { mock } = useServices();
   const { signOut } = useSession();
   const [current, setCurrent] = useState(mock?.currentScenario().id ?? 'default');
+  const schoolCodes = !!mock?.currentScenario().flags?.demoCodes;
   if (!mock)
     return (
       <Screen>
@@ -58,15 +59,21 @@ export default function DeveloperScreen() {
         </Card>
       ))}
       <Card>
-        <Text variant="label">Demo phones (code {DEMO.otpCode})</Text>
+        <Text variant="label">
+          {schoolCodes
+            ? `Demo phones (school number ${DEMO.signInNumber}, works every time)`
+            : `Demo phones (code ${DEMO.otpCode})`}
+        </Text>
         {Object.entries(DEMO.phones).map(([k, v]) => (
           <Text key={k} variant="small">
             {v} — {k}
           </Text>
         ))}
-        <Text variant="small">
-          School code: {DEMO.signInNumber} (for {DEMO.phones.pending})
-        </Text>
+        {!schoolCodes && (
+          <Text variant="small">
+            School code: {DEMO.signInNumber} (for {DEMO.phones.pending})
+          </Text>
+        )}
         <Text variant="small">
           Invitation: {DEMO.invitationCode} (for {DEMO.phones.invited})
         </Text>

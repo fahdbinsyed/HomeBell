@@ -99,6 +99,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       MODE === 'mock'
         ? createMockEnvironment({
             app: 'guardian',
+            // The demo APK (eas.json "preview") starts with school codes instead of SMS.
+            defaultScenario: process.env.EXPO_PUBLIC_HB_MOCK_SCENARIO,
             simulator: {
               autoDispatch: true,
               dispatchForUserId: () => meRef.current?.userId ?? null,

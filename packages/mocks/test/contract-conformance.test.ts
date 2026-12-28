@@ -3,7 +3,7 @@
  * validates EVERY response (success and error) against the bundled OpenAPI contract.
  */
 import { afterAll, describe, expect, it } from 'vitest';
-import { createTestEnvironment } from '../src/node';
+import { createMockEnvironment, createTestEnvironment } from '../src/node';
 import { DEMO } from '../src/db/seed';
 import {
   allOperationIds,
@@ -1173,6 +1173,112 @@ describe('mock API conforms to the OpenAPI contract', () => {
       'SIGN_IN_METHOD_DISABLED',
     );
   }, 60_000);
+
+  it('demo APK: one school number opens every demo phone, in every scenario', async () => {
+    const env = createMockEnvironment({
+      app: 'guardian',
+      simulator: false,
+      defaultScenario: 'demo',
+    });
+    const call = client(env);
+    const device = { platform: 'android', model: 'Pixel 9', osVersion: '16', appVersion: '1.0.0' };
+    const deviceId = crypto.randomUUID(); // one tester, one phone
+    const body = (phone: string, secret: string = DEMO.signInNumber) => ({
+      proof: 'number',
+      secret,
+      phone,
+      device,
+    });
+    const redeem = (phone: string, secret?: string) =>
+      call('POST', '/v1/auth/sign-in-codes/redeem', { deviceId, body: body(phone, secret) });
+    const enter = async (phone: string) => {
+      const p = await call('POST', '/v1/auth/sign-in-codes/preview', {
+        deviceId,
+        body: { proof: 'number', secret: DEMO.signInNumber, phone },
+      });
+      expect(p.status, phone).toBe(200);
+      const r = await redeem(phone);
+      expect(r.body.outcome, phone).toBe('authenticated');
+      return { token: r.body.tokens.accessToken as string, deviceId };
+    };
+    const states = async (phone: string) => {
+      const me = await call('GET', '/v1/me/profile', await enter(phone));
+      return me.body.guardianProfiles.map((x: { state: string }) => x.state);
+    };
+    const P = DEMO.phones;
+
+    // Wrong numbers never lock the demo.
+    for (let i = 0; i < 6; i++)
+      expect((await redeem(P.primary, '99998888')).body.code).toBe('SIGN_IN_CODE_INVALID');
+    for (let i = 0; i < 2; i++) {
+      expect(await states(P.primary)).toEqual(['active', 'active']);
+      expect(await states(P.pending)).toEqual(['active']);
+      expect(await states(P.blocked)).toEqual(['blocked']);
+      expect(await states(P.deactivated)).toEqual(['deactivated']);
+      expect(await states(P.expiredAdditional)).toEqual(['expired']);
+      expect(await states(P.suspendedSchool)).toEqual(['active']);
+    }
+    // All three of Jordan's children, at both schools, can be picked up at any hour.
+    const kids = await call('GET', '/v1/me/children', await enter(P.primary));
+    expect(
+      kids.body.items.map((k: { pickup: { eligible: boolean } }) => k.pickup.eligible),
+    ).toEqual([true, true, true]);
+    for (const [phone, allowed] of [
+      [P.spouse, true],
+      [P.conflictTransferAllowed, true],
+      [P.conflictInCooldown, false],
+    ] as const) {
+      const r = await redeem(phone);
+      expect(r.body.outcome, phone).toBe('device_conflict');
+      expect(r.body.conflict.transfer.allowed, phone).toBe(allowed);
+    }
+    for (const phone of [P.noAccount, P.invited])
+      expect((await redeem(phone)).body.code).toBe('SIGN_IN_CODE_INVALID');
+
+    // The driver's invitation, approved by Jordan on the same phone.
+    const found = await call('POST', '/v1/invitations/lookup', {
+      deviceId,
+      body: { code: DEMO.invitationCode },
+    });
+    const claimed = await call('POST', `/v1/invitations/${found.body.invitationId}/claim`, {
+      deviceId,
+      body: {
+        code: DEMO.invitationCode,
+        phone: P.invited,
+        fullName: 'Sam Okafor',
+        termsVersion: found.body.termsVersion ?? '2026-08',
+        device,
+      },
+    });
+    expect(claimed.status).toBe(202);
+    const jordan = await enter(P.primary);
+    const inv = env.db.state.invitations.find((x) => x.phone === P.invited)!;
+    const approved = await call('POST', `/v1/me/guardians/${inv.guardianId}/phone-approval`, {
+      ...jordan,
+      body: { claimId: inv.claim!.claimId, decision: 'approve' },
+    });
+    expect(approved.status).toBeLessThan(300);
+    const done = await call('POST', '/v1/invitations/claims/complete', {
+      deviceId,
+      body: { claimToken: claimed.body.claimToken },
+    });
+    expect(done.body.outcome).toBe('authenticated');
+
+    // Every scenario in Account > Developer keeps school codes, and Jordan can get in.
+    const seen: string[] = [];
+    for (const s of env.scenarios) {
+      env.setScenario(s.id);
+      expect(env.currentScenario().flags?.schoolCodes, s.id).toBe(true);
+      if (s.flags?.networkFailure) continue;
+      const r = await redeem(P.primary);
+      expect(r.body.outcome, s.id).toBe(
+        s.id.startsWith('device_conflict') ? 'device_conflict' : 'authenticated',
+      );
+      seen.push(s.id);
+    }
+    expect(seen).toContain('blocked_guardian');
+    expect(env.scenarios.map((s) => s.id)).not.toContain('otp_locked');
+  });
 
   it('display session', async () => {
     const env = createTestEnvironment('display', 'quiet_queue');

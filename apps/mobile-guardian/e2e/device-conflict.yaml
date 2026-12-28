@@ -6,7 +6,7 @@ appId: com.neuxplus.homebell
 # Transfer allowed
 - tapOn:
     id: phone-input
-- inputText: '+15550100006'
+- inputText: '+966500000006'
 - tapOn:
     id: send-code
 - tapOn:
@@ -32,7 +32,7 @@ appId: com.neuxplus.homebell
     id: sign-out
 - tapOn:
     id: phone-input
-- inputText: '+15550100007'
+- inputText: '+966500000007'
 - tapOn:
     id: send-code
 - tapOn:

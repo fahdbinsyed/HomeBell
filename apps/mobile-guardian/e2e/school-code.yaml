@@ -11,7 +11,7 @@ appId: com.neuxplus.homebell
     id: code-continue
 - tapOn:
     id: phone-input
-- inputText: '+15550100005'
+- inputText: '+919000000005'
 - tapOn:
     id: check-code
 - assertVisible: 'Greenfield Academy'

@@ -355,7 +355,7 @@ export function OtpField({
   return (
     <View style={{ gap: 8 }}>
       <Text style={{ fontSize: 13, fontWeight: '600', color: c.textMuted }}>
-        Enter the 6-digit code
+        {t('app.ui.otpA11y')}
       </Text>
       <View style={{ height: 52, direction: 'ltr' }}>
         <View
@@ -398,7 +398,11 @@ export function OtpField({
           maxLength={6}
           autoFocus
           caretHidden
+          selectionColor="transparent"
+          underlineColorAndroid="transparent"
+          // Android still draws the text of a transparent input, over the first box; only opacity hides it.
           style={{
+            opacity: 0,
             position: 'absolute',
             top: 0,
             start: 0,

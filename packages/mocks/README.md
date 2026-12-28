@@ -13,24 +13,24 @@ server. All credentials below are local demo values; they exist only inside this
 |                  | `multi@homebell.test`                                                                                          | member of 3 schools (school picker)                                          |
 |                  | `admin@riverside.test` (trial, 3 days left), `admin@hillcrest.test` (suspended), `admin@oakwood.test` (MFA on) | tenant states                                                                |
 | Display          | pairing code from the screen → enter in School dashboard › Displays                                            | or demo token `disp_demo_greenfield_front_gate`                              |
-| Guardian app     | phone below, OTP `000000`                                                                                      |                                                                              |
+| Guardian app     | phone below, OTP `000000`; demo APK: school number `11112222` with any phone below (no SMS)                    |                                                                              |
 
 ### Guardian phones
 
-| Phone               | Behaviour                                                                                                    |
-| ------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `+15550100001`      | Jordan Rivera — primary at Greenfield (2 children) **and** Riverside (1 child); manages additional guardians |
-| `+15550100002`      | Alex Rivera — additional guardian (has an active device → device conflict on a new phone)                    |
-| `+15550100003`      | blocked guardian                                                                                             |
-| `+15550100004`      | deactivated guardian                                                                                         |
-| `+15550100005`      | pending activation → activates on first OTP                                                                  |
-| `+15550100006`      | active on another phone → **transfer allowed**                                                               |
-| `+15550100007`      | transferred 10 days ago → **transfer blocked (cooldown)**                                                    |
-| `+15550100008`      | guardian at a suspended school                                                                               |
-| `+15550100009`      | additional guardian whose one-time access expired                                                            |
-| `+15550100010`      | invited driver — use invitation code `GRNFD7K2QX`                                                            |
-| `+15550109999`      | no account at any school                                                                                     |
-| any non-`+1` number | `PHONE_NOT_SUPPORTED`                                                                                        |
+| Phone                          | Behaviour                                                                                                           |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `+966500000001`                | Jordan Rivera — primary at Greenfield (2 children) **and** Riverside (1 child); manages additional guardians        |
+| `+966500000002`                | Alex Rivera — additional guardian (has an active device → device conflict on a new phone)                           |
+| `+966500000003`                | blocked guardian                                                                                                    |
+| `+966500000004`                | deactivated guardian                                                                                                |
+| `+919000000005`                | Casey Nguyen — pending activation → activates on first sign-in (OTP, or school number `11112222`)                   |
+| `+966500000006`                | active on another phone → **transfer allowed**                                                                      |
+| `+966500000007`                | transferred 10 days ago → **transfer blocked (cooldown)**                                                           |
+| `+966500000008`                | guardian at a suspended school                                                                                      |
+| `+966500000009`                | additional guardian whose one-time access expired                                                                   |
+| `+919000000010`                | invited driver — use invitation code `GRNFD7K2QX`                                                                   |
+| `+919000009999`                | no account at any school                                                                                            |
+| any number not +966, +91 or +1 | `PHONE_NOT_SUPPORTED` (OTP). Demo phones are made-up Saudi and India numbers; the bulk demo guardians keep `+1555…` |
 
 Invitation codes: `GRNFD7K2QX` (valid), `EXPRD00000` (expired), `SPENT00000` (already used).
 Store purchases: tokens starting `pending` → pending, `invalid` → verification fails, anything else → verified.
@@ -40,7 +40,11 @@ Store purchases: tokens starting `pending` → pending, `invalid` → verificati
 Switch in each app's dev panel (bottom-right on web, Settings › Developer on mobile). Switching resets the
 mock data. See `src/scenarios.ts`: default, quiet_queue, slow_network, network_failure, permission_denied,
 tenant_suspended / expired / cancelled, trial_expiring, blocked_guardian, deactivated_guardian,
-device_conflict_transfer_allowed / in_cooldown, otp_resend_limit, otp_locked, duplicate_pickup.
+device_conflict_transfer_allowed / in_cooldown, otp_resend_limit, otp_locked, school_codes, demo,
+duplicate_pickup. The demo APK (`eas.json` profile `preview`) starts in `demo`: school codes instead of SMS, with
+the live simulation on, set by `EXPO_PUBLIC_HB_MOCK_SCENARIO`. The school number `11112222`
+opens every demo phone, as often as you like, and every scenario keeps school codes. Steps and expected results:
+`docs/walkthrough/demo-test-sheet.md`.
 
 ## Tests
 

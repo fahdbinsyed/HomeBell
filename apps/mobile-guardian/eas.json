@@ -16,7 +16,7 @@
     "preview": {
       "distribution": "internal",
       "channel": "preview",
-      "env": { "EXPO_PUBLIC_HB_API_MODE": "mock" },
+      "env": { "EXPO_PUBLIC_HB_API_MODE": "mock", "EXPO_PUBLIC_HB_MOCK_SCENARIO": "demo" },
       "android": { "buildType": "apk" }
     },
     "uat": {

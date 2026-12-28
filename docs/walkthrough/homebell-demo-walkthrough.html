@@ -784,7 +784,7 @@ pnpm --filter @homebell/web-display dev      # http://localhost:3002</pre>
       <div class="login">
         <span class="lbl">Sign in</span>
         <span class="chip"
-          >+15550100001<button type="button" data-copy="+15550100001">Copy</button></span
+          >+966500000001<button type="button" data-copy="+966500000001">Copy</button></span
         >
         <span class="chip"
           >SMS code 000000<button type="button" data-copy="000000">Copy</button></span
@@ -834,12 +834,24 @@ pnpm --filter @homebell/web-display dev      # http://localhost:3002</pre>
           >
         </li>
       </ol>
+      <div class="note tip" id="demo-apk">
+        <p>
+          <strong>On the demo APK (shared with the team): no SMS.</strong> The installed demo app
+          signs parents in the way pilot schools will: with a code the school gives them, not an
+          SMS. It runs on its own demo data, needs no server and sends nothing.
+        </p>
+        <p>
+          The school number is <code>11112222</code> for every demo parent, and it works every time.
+          Start with <code>+966500000001</code> (Jordan). All parents, steps and expected results
+          are in the <a href="demo-test-sheet.md">demo app test sheet</a>.
+        </p>
+      </div>
       <div class="note tip">
         <p>
-          <strong>The one-phone rule:</strong> sign out and sign in with <code>+15550100006</code>.
+          <strong>The one-phone rule:</strong> sign out and sign in with <code>+966500000006</code>.
           The app says the account is active on another phone and offers to move it here. It now
           asks you to confirm first, because the other phone gets signed out and you can't move
-          again for 30 days. Try <code>+15550100007</code> to see the 30-day block.
+          again for 30 days. Try <code>+966500000007</code> to see the 30-day block.
         </p>
       </div>
     </section>
@@ -860,24 +872,24 @@ pnpm --filter @homebell/web-display dev      # http://localhost:3002</pre>
           <tbody>
             <tr>
               <td>Parent app</td>
-              <td>Sign in with <code>+15550100003</code></td>
+              <td>Sign in with <code>+966500000003</code></td>
               <td>Blocked guardian: told to contact the school.</td>
             </tr>
             <tr>
               <td>Parent app</td>
-              <td>Sign in with <code>+15550100008</code></td>
+              <td>Sign in with <code>+966500000008</code></td>
               <td>School is suspended: "service paused", follow the school's usual process.</td>
             </tr>
             <tr>
               <td>Parent app</td>
-              <td>Sign in with <code>+15550109999</code></td>
+              <td>Sign in with <code>+919000009999</code></td>
               <td>No account at any school.</td>
             </tr>
             <tr>
               <td>Parent app</td>
               <td>
                 <span class="ui">I have an invitation code</span> → <code>GRNFD7K2QX</code>, phone
-                <code>+15550100010</code>
+                <code>+919000000010</code>
               </td>
               <td>An invited driver joins.</td>
             </tr>
@@ -919,7 +931,9 @@ pnpm --filter @homebell/web-display dev      # http://localhost:3002</pre>
       <h2>All demo logins</h2>
       <p>
         Every web login uses the password <code>demo1234</code>. Every two-step code and SMS code is
-        <code>000000</code>. These work only in demo mode on this laptop.
+        <code>000000</code>. These work only in demo mode on this laptop. The demo APK uses school
+        codes instead of SMS: see <a href="#demo-apk">On the demo APK</a>. Demo phones are made-up
+        Saudi (+966) and India (+91) numbers.
       </p>
       <div class="tbl">
         <table>
@@ -962,19 +976,22 @@ pnpm --filter @homebell/web-display dev      # http://localhost:3002</pre>
               <td>Admin with two-step verification on</td>
             </tr>
             <tr>
-              <td><code>+15550100001</code></td>
+              <td><code>+966500000001</code></td>
               <td>Parent app</td>
               <td>Jordan Rivera, primary guardian</td>
             </tr>
             <tr>
-              <td><code>+15550100002</code></td>
+              <td><code>+966500000002</code></td>
               <td>Parent app</td>
               <td>Alex Rivera, additional guardian</td>
             </tr>
             <tr>
-              <td><code>+15550100005</code></td>
+              <td><code>+919000000005</code></td>
               <td>Parent app</td>
-              <td>New guardian, activates on first sign-in</td>
+              <td>
+                Casey Nguyen, new guardian, activates on first sign-in. On the demo APK: school
+                number <code>11112222</code>
+              </td>
             </tr>
           </tbody>
         </table>

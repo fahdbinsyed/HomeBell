@@ -24,7 +24,7 @@ appId: com.neuxplus.homebell
 - tapOn:
     id: invite-phone
 - eraseText
-- inputText: '+15550100010'
+- inputText: '+919000000010'
 - tapOn:
     id: invite-send-code
 - assertVisible:

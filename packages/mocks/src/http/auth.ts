@@ -159,7 +159,8 @@ export function sendOtp(
 ): OtpChallenge {
   const db = ctx.db;
   if (!/^\+[1-9]\d{6,14}$/.test(phone)) return fail('VALIDATION_FAILED', 'Phone must be E.164');
-  if (!phone.startsWith('+1')) return fail('PHONE_NOT_SUPPORTED');
+  // Pilot countries (Saudi, India) plus the +1 numbers of the bulk demo guardians.
+  if (!['+966', '+91', '+1'].some((cc) => phone.startsWith(cc))) return fail('PHONE_NOT_SUPPORTED');
   const since15 = db.addMinutes(-15);
   const recent = db.state.otpChallenges.filter((c) => c.phone === phone && c.createdAt > since15);
   const dead = db.state.otpChallenges.filter(

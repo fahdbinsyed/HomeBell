@@ -22,6 +22,11 @@ export interface ScenarioFlags {
   otpLocked?: boolean;
   /** This deployment signs guardians in with school codes; OTP is off (ADR-0021). */
   schoolCodes?: boolean;
+  /**
+   * Demo only: a school code works again and again, never locks, and also opens blocked, expired and two-school
+   * accounts, so testers can see what a parent who is already signed in sees. The real API refuses those.
+   */
+  demoCodes?: boolean;
   /** Background simulation of other guardians/dispatchers (queue activity). Default on. */
   liveSimulation?: boolean;
 }
@@ -57,6 +62,46 @@ const setJordanGreenfield = (db: MockDb, state: 'blocked' | 'deactivated', reaso
 };
 const jordanUserId = (db: MockDb) =>
   db.state.users.find((u) => u.phone === DEMO.phones.primary)!.id;
+
+/** An open desk code for the first guardian with this phone, as the front office would hand out. */
+const addDeskCode = (db: MockDb, phone: string, qr: string) => {
+  const g = db.state.guardians.find((x) => x.phone === phone)!;
+  (db.state.signInCodes ??= []).push({
+    id: db.id(),
+    tenantId: g.tenantId,
+    guardianId: g.id,
+    userId: g.userId,
+    kind: 'desk',
+    qr,
+    number: DEMO.signInNumber,
+    code: null,
+    wrong: 0,
+    state: 'open',
+    createdAt: db.nowIso(),
+    createdBy: 'Front office',
+    expiresAt: db.addDays(365), // a demo code must outlive the demo
+    usedAt: null,
+    usedOnModel: null,
+  });
+};
+
+/** Turns school codes on and leaves an open desk code for Casey Nguyen (pending). */
+const addCaseyCode = (db: MockDb) => {
+  db.state.schoolCodes = true;
+  addDeskCode(db, DEMO.phones.pending, DEMO.signInQr);
+};
+
+/** The same school number for every demo phone. The invited driver uses the invitation; noAccount has nothing. */
+const addCodesForAll = (db: MockDb) => {
+  addCaseyCode(db);
+  for (const [key, phone] of Object.entries(DEMO.phones))
+    if (!['pending', 'invited', 'noAccount'].includes(key))
+      addDeskCode(db, phone, `qr_demo_${key}`);
+  // Testers are in India and Saudi Arabia; Riverside's US afternoon would nearly always be closed for them.
+  db.tenant(DEMO.riverside)!.settings.dismissal.windows = [1, 2, 3, 4, 5, 6, 7].map(
+    (dayOfWeek) => ({ dayOfWeek, opensAt: '00:00', closesAt: '23:59' }),
+  );
+};
 
 export const SCENARIOS: Scenario[] = [
   {
@@ -267,29 +312,16 @@ export const SCENARIOS: Scenario[] = [
     description: 'Guardians sign in with school codes; OTP is refused.',
     apps: ['school', 'guardian'],
     flags: { schoolCodes: true, liveSimulation: false },
-    apply: (db) => {
-      const g = db.state.guardians.find(
-        (x) => x.tenantId === DEMO.greenfield && x.phone === DEMO.phones.pending,
-      )!;
-      db.state.schoolCodes = true;
-      (db.state.signInCodes ??= []).push({
-        id: db.id(),
-        tenantId: g.tenantId,
-        guardianId: g.id,
-        userId: g.userId,
-        kind: 'desk',
-        qr: DEMO.signInQr,
-        number: DEMO.signInNumber,
-        code: null,
-        wrong: 0,
-        state: 'open',
-        createdAt: db.nowIso(),
-        createdBy: 'Front office',
-        expiresAt: db.addDays(365), // a demo code must outlive the demo
-        usedAt: null,
-        usedOnModel: null,
-      });
-    },
+    apply: addCaseyCode,
+  },
+  {
+    id: 'demo',
+    label: 'Demo (school codes, live)',
+    description:
+      'What the demo APK starts in: school codes instead of SMS, with pickups sent out by a simulated school.',
+    apps: ['school', 'guardian'],
+    flags: { schoolCodes: true, demoCodes: true, liveSimulation: true },
+    apply: addCodesForAll,
   },
   {
     id: 'duplicate_pickup',
@@ -302,3 +334,22 @@ export const SCENARIOS: Scenario[] = [
 
 export const scenarioById = (id: string): Scenario =>
   SCENARIOS.find((s) => s.id === id) ?? SCENARIOS[0]!;
+
+/** Scenarios about SMS, or that the demo already includes. */
+const NOT_IN_DEMO = ['default', 'school_codes', 'otp_resend_limit', 'otp_locked'];
+
+export const demoScenarios = (): Scenario[] => SCENARIOS.filter((s) => !NOT_IN_DEMO.includes(s.id));
+
+/** A scenario on top of `demo`, so switching in the demo APK keeps school codes instead of going back to SMS. */
+export function onDemo(s: Scenario): Scenario {
+  const demo = scenarioById('demo');
+  if (s.id === demo.id || NOT_IN_DEMO.includes(s.id)) return demo;
+  return {
+    ...s,
+    flags: { ...demo.flags, ...s.flags },
+    apply: (db) => {
+      demo.apply?.(db);
+      s.apply?.(db);
+    },
+  };
+}

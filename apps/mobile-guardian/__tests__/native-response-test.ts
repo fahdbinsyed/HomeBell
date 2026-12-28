@@ -30,7 +30,7 @@ it('accepts a response object that is not an instance of Response', async () => 
   const challenge = { challengeId: 'c1', maskedPhone: '+1 ••• 0001' };
   const client = clientReturning(nativeResponse(202, challenge));
   const sent = await unwrap(
-    client.POST('/v1/auth/otp/send', { body: { phone: '+15550100001', purpose: 'login' } }),
+    client.POST('/v1/auth/otp/send', { body: { phone: '+966500000001', purpose: 'login' } }),
   );
   expect(sent).toEqual(challenge);
 });
