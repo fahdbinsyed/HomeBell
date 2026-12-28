@@ -1,0 +1,12 @@
+# Free demo copy on Netlify, with demo data only: no API, nothing saved on a server.
+# In Netlify, set "Package directory" to apps/web-display and leave "Base directory" empty (repository root).
+# Real environments do not use this file: see docs/runbooks/staging.md.
+[build]
+  command = "pnpm --filter @homebell/web-display build"
+  publish = "apps/web-display/.next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  NEXT_PUBLIC_HB_API_MODE = "mock"
+  NEXT_TELEMETRY_DISABLED = "1"
+  NEXT_PUBLIC_SCHOOL_APP_URL = "https://homebell-demo-school.netlify.app"
