@@ -350,21 +350,28 @@ export default function StaffPage() {
                 key: 'n',
                 header: t('school.staff.name'),
                 cell: (r) => (
-                  <span className="font-bold">
-                    <bdi>{r.name}</bdi>
-                    {r.you && (
-                      <span className="ms-2 text-xs text-text-muted">{t('school.staff.you')}</span>
+                  <>
+                    <span className="block font-bold">
+                      <bdi>{r.name}</bdi>
+                      {r.you && (
+                        <span className="ms-2 text-xs text-text-muted">
+                          {t('school.staff.you')}
+                        </span>
+                      )}
+                    </span>
+                    {r.email && (
+                      <span className="block text-xs text-text-muted">
+                        <bdi>
+                          {/* A long address may break after the @. */}
+                          {r.email.split('@')[0]}@<wbr />
+                          {r.email.split('@')[1]}
+                        </bdi>
+                      </span>
                     )}
-                  </span>
+                  </>
                 ),
               },
               { key: 'r', header: t('school.staff.role'), cell: (r) => labels.schoolRole[r.role] },
-              {
-                key: 'e',
-                header: t('school.staff.email'),
-                cell: (r) => r.email,
-                hideOnMobile: true,
-              },
               {
                 key: 'm',
                 header: t('school.staff.twoStep'),

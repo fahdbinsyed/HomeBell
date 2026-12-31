@@ -70,7 +70,9 @@ export function StatCard({
 }) {
   return (
     <div
-      className={cx('flex flex-col gap-1 rounded-lg border border-border bg-surface px-4 py-3.5')}
+      className={cx(
+        'flex min-w-0 flex-col gap-1 wrap-anywhere rounded-lg border border-border bg-surface px-4 py-3.5',
+      )}
     >
       <p className="text-xs font-semibold text-text-muted">{label}</p>
       <p className={cx('text-[26px] font-extrabold leading-[33px]', tone && STAT_TONE[tone])}>
@@ -84,7 +86,7 @@ export function StatCard({
 /** List on the start side, panel on the end side; stacked on small screens. */
 export function SplitLayout({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
+    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px] 2xl:grid-cols-[minmax(0,1fr)_380px]">
       <div className="flex min-w-0 flex-col gap-5">{children}</div>
       {aside && <aside className="flex min-w-0 flex-col gap-5">{aside}</aside>}
     </div>

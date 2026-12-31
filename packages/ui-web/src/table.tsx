@@ -9,9 +9,24 @@ export interface Column<T> {
   header: ReactNode;
   cell: (row: T) => ReactNode;
   className?: string;
-  /** Hide on small screens. */
+  /** Hide where the table is narrow: on phones, and beside a side panel on small laptops. */
   hideOnMobile?: boolean;
 }
+
+/**
+ * Phones: each row becomes a card, so nothing is out of sight to the side. The first cell is the card's title; the
+ * others show their heading (`data-label`) beside the value. The roles keep it a table for screen readers, which
+ * lose it once the CSS display changes.
+ */
+export const stacked = {
+  table: 'max-md:block',
+  head: 'max-md:sr-only',
+  body: 'max-md:block',
+  row: 'max-md:relative max-md:block max-md:px-3 max-md:py-3',
+  title: 'max-md:block max-md:px-0 max-md:pt-0 max-md:pb-1',
+  cell: 'max-md:flex max-md:items-baseline max-md:justify-between max-md:gap-4 max-md:px-0 max-md:py-1 max-md:before:shrink-0 max-md:before:text-xs max-md:before:font-semibold max-md:before:text-text-muted max-md:before:content-[attr(data-label)]',
+  value: 'max-md:min-w-0 max-md:text-end md:contents',
+};
 
 export interface DataTableProps<T> {
   columns: Array<Column<T>>;
@@ -49,18 +64,20 @@ export function DataTable<T>({
   if (rows && rows.length === 0 && empty) return <EmptyState {...empty} />;
   return (
     <div className={bare ? '' : 'overflow-hidden rounded-xl border border-border bg-surface'}>
-      <div className="overflow-x-auto">
-        <table className="w-full text-start text-sm">
+      <div className="@container overflow-x-auto">
+        <table role="table" className={`w-full text-start text-sm ${stacked.table}`}>
           {caption && <caption className="sr-only">{caption}</caption>}
-          <thead className="text-xs text-text-muted">
-            <tr>
+          <thead role="rowgroup" className={`text-xs text-text-muted ${stacked.head}`}>
+            <tr role="row">
               {columns.map((c) => (
                 <th
                   key={c.key}
                   scope="col"
+                  role="columnheader"
                   className={[
-                    'whitespace-nowrap border-b border-border px-3 py-2.5 text-start font-bold',
-                    c.hideOnMobile ? 'hidden md:table-cell' : '',
+                    // Tamil words are long: its headings wrap so the table fits.
+                    'whitespace-nowrap [&:lang(ta)]:whitespace-normal border-b border-border px-3 py-2.5 text-start font-bold',
+                    c.hideOnMobile ? 'hidden @min-[704px]:table-cell' : '',
                     c.className ?? '',
                   ].join(' ')}
                 >
@@ -69,13 +86,15 @@ export function DataTable<T>({
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup" className={stacked.body}>
             {(rows ?? []).map((r) => (
               <tr
+                role="row"
                 key={rowKey(r)}
                 aria-selected={selectedKey === undefined ? undefined : rowKey(r) === selectedKey}
                 className={[
                   'border-b border-line',
+                  stacked.row,
                   bare ? '' : 'last:border-b-0',
                   rowKey(r) === selectedKey ? 'bg-row-selected' : '',
                   onRowClick
@@ -96,16 +115,22 @@ export function DataTable<T>({
                     : undefined
                 }
               >
-                {columns.map((c) => (
+                {columns.map((c, i) => (
                   <td
+                    role="cell"
                     key={c.key}
+                    data-label={typeof c.header === 'string' ? c.header : undefined}
                     className={[
                       'px-3 py-[11px] align-middle',
-                      c.hideOnMobile ? 'hidden md:table-cell' : '',
+                      c.hideOnMobile
+                        ? 'hidden @min-[704px]:table-cell'
+                        : i === 0
+                          ? stacked.title
+                          : stacked.cell,
                       c.className ?? '',
                     ].join(' ')}
                   >
-                    {c.cell(r)}
+                    {i === 0 ? c.cell(r) : <div className={stacked.value}>{c.cell(r)}</div>}
                   </td>
                 ))}
               </tr>

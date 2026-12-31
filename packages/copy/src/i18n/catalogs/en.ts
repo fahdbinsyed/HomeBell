@@ -926,6 +926,8 @@ export const en = {
     shell: {
       openNav: 'Open navigation',
       closeNav: 'Close navigation',
+      collapse: 'Collapse sidebar',
+      expand: 'Expand sidebar',
       navigation: 'Navigation',
       main: 'Main',
       account: 'Account',
@@ -998,6 +1000,12 @@ export const en = {
       audit: 'Audit log',
       subscription: 'Subscription',
     },
+    navGroup: {
+      daily: 'Daily',
+      people: 'People',
+      records: 'Records',
+      school: 'School',
+    },
     shell: {
       notFound: 'School not found',
       notFoundText: 'You don’t have access to this school, or it doesn’t exist.',
@@ -1012,7 +1020,7 @@ export const en = {
       offboarding: 'Offboarding',
       exportOnly: 'Only data export is available.',
       support: 'HomeBell support',
-      switch: 'Switch',
+      switch: 'Switch school',
       trial: 'Trial',
       viewSubscription: 'View subscription',
       trialText:

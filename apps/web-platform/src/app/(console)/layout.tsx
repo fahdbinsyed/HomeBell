@@ -2,17 +2,17 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, type ReactNode } from 'react';
 import { labels } from '@homebell/copy';
-import { AppShell, Button, Logo } from '@homebell/ui-web';
+import { AppShell, Button, Icon, Logo, LogoMark, type IconName } from '@homebell/ui-web';
 import { RequireAuth, useLogout } from '@homebell/web-core';
 
-const NAV = [
-  { href: '/tenants', label: 'Schools' },
-  { href: '/plans', label: 'Plans' },
-  { href: '/feature-flags', label: 'Feature flags' },
-  { href: '/device-transfers', label: 'Device transfers' },
-  { href: '/support', label: 'Support sessions' },
-  { href: '/audit', label: 'Audit log' },
-  { href: '/users', label: 'Platform users' },
+const NAV: Array<{ href: string; label: string; group: string; icon: IconName }> = [
+  { href: '/tenants', label: 'Schools', group: 'Customers', icon: 'schools' },
+  { href: '/plans', label: 'Plans', group: 'Customers', icon: 'plans' },
+  { href: '/support', label: 'Support sessions', group: 'Support', icon: 'support' },
+  { href: '/device-transfers', label: 'Device transfers', group: 'Support', icon: 'transfer' },
+  { href: '/feature-flags', label: 'Feature flags', group: 'System', icon: 'flag' },
+  { href: '/users', label: 'Platform users', group: 'System', icon: 'users' },
+  { href: '/audit', label: 'Audit log', group: 'System', icon: 'audit' },
 ];
 
 export default function ConsoleLayout({ children }: { children: ReactNode }) {
@@ -25,28 +25,24 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
       {(me) => (
         <AppShell
           brand={<Logo product="Owner" endorsement={false} tone="accent" />}
+          brandMark={<LogoMark tone="accent" />}
           tone="dark"
           userName={me.fullName}
+          userRole={me.platformRoles.map((r) => labels.platformRole[r]).join(', ')}
           nav={NAV.map((n) => ({
             ...n,
+            icon: <Icon name={n.icon} />,
             active: pathname === n.href || pathname.startsWith(`${n.href}/`),
           }))}
           user={
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium">{me.fullName}</p>
-                <p className="truncate text-xs text-text-muted">
-                  {me.platformRoles.map((r) => labels.platformRole[r]).join(', ')}
-                </p>
-              </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => logout.mutate(undefined, { onSettled: toLogin })}
-              >
-                Sign out
-              </Button>
-            </div>
+            <Button
+              variant="ghost"
+              className="w-full justify-start!"
+              onClick={() => logout.mutate(undefined, { onSettled: toLogin })}
+            >
+              <Icon name="signOut" />
+              Sign out
+            </Button>
           }
         >
           {children}

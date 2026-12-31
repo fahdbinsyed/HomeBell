@@ -907,6 +907,8 @@ export const ta: Catalog = {
     shell: {
       openNav: 'வழிசெலுத்தலைத் திற',
       closeNav: 'வழிசெலுத்தலை மூடு',
+      collapse: 'பக்கப்பட்டியைச் சுருக்கு',
+      expand: 'பக்கப்பட்டியை விரி',
       navigation: 'வழிசெலுத்தல்',
       main: 'முதன்மை',
       account: 'கணக்கு',
@@ -980,6 +982,12 @@ export const ta: Catalog = {
       audit: 'தணிக்கைப் பதிவு',
       subscription: 'சந்தா',
     },
+    navGroup: {
+      daily: 'தினசரி',
+      people: 'நபர்கள்',
+      records: 'பதிவுகள்',
+      school: 'பள்ளி',
+    },
     shell: {
       notFound: 'பள்ளி கிடைக்கவில்லை',
       notFoundText: 'இந்தப் பள்ளிக்கு உங்களுக்கு அணுகல் இல்லை, அல்லது அது இல்லை.',
@@ -994,7 +1002,7 @@ export const ta: Catalog = {
       offboarding: 'சேவை முடிவு',
       exportOnly: 'தரவு ஏற்றுமதி மட்டுமே கிடைக்கும்.',
       support: 'HomeBell ஆதரவு',
-      switch: 'மாற்று',
+      switch: 'பள்ளியை மாற்று',
       trial: 'சோதனை',
       viewSubscription: 'சந்தாவைப் பார்',
       trialText: 'இந்தப் பள்ளி HomeBell சோதனைக் காலத்தில் உள்ளது. முடிவுத் தேதிக்கு சந்தாப் பக்கத்தைப் பாருங்கள்.',

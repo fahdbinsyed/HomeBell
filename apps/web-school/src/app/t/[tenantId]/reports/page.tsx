@@ -41,8 +41,12 @@ function PickupColumns() {
       header: t('school.reports.student'),
       cell: (r: PickupReportRow) => (
         <div>
-          <bdi className="block font-medium">{r.studentName}</bdi>
-          <bdi className="block text-xs text-text-muted">{r.className}</bdi>
+          <span className="block font-medium">
+            <bdi>{r.studentName}</bdi>
+          </span>
+          <span className="block text-xs text-text-muted">
+            <bdi>{r.className}</bdi>
+          </span>
         </div>
       ),
     },
@@ -51,7 +55,9 @@ function PickupColumns() {
       header: t('school.reports.guardian'),
       cell: (r: PickupReportRow) => (
         <div>
-          <bdi className="block">{r.guardianName}</bdi>
+          <span className="block">
+            <bdi>{r.guardianName}</bdi>
+          </span>
           <p className="text-xs text-text-muted">{t(`school.reports.kind.${r.guardianKind}`)}</p>
         </div>
       ),

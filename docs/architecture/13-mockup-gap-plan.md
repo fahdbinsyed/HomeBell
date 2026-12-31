@@ -51,20 +51,20 @@ contract. **Decision** = needs a business answer (numbers refer to the list belo
 
 ### School portal (`apps/web-school/src/app/t/[tenantId]`)
 
-| Mockup screen          | Today              | Gap                          | Missing                                                                    |
-| ---------------------- | ------------------ | ---------------------------- | -------------------------------------------------------------------------- |
-| Header and navigation  | `layout`           | Style                        | Side menu becomes a top bar. Campus switcher: Feature (Campus)             |
-| Dashboard & live queue | `queue`            | Style, Feature               | Lanes become a table. Absent, buses, schedule and bus alerts need features |
-| Attendance             | none               | Feature                      | Everything                                                                 |
-| Dismissal schedule     | part of `settings` | Feature                      | Exit time per grade, changes for one day, holidays, notifying parents      |
-| Transport              | none               | Feature                      | Everything                                                                 |
-| Students               | `students`         | Style, Data                  | Side editor. Way home, announcement names, campus: no API                  |
-| Guardians              | `guardians`        | Style                        | Side panel with history                                                    |
-| Settings               | `settings`         | Style, Data                  | Audio, languages, way-home cut-off, notification switches                  |
-| Displays & pairing     | `displays`         | Style, Data, Decision 6      | Gate, voice check, test announcement                                       |
-| Homework (web)         | none               | Feature                      | Everything                                                                 |
-| Sections               | none               | Feature (Campus), Decision 1 | Everything                                                                 |
-| Staff & bus attendants | `staff`            | Style, Data, Decision 4      | Mobile number, several roles, campus, bus                                  |
+| Mockup screen          | Today              | Gap                          | Missing                                                                      |
+| ---------------------- | ------------------ | ---------------------------- | ---------------------------------------------------------------------------- |
+| Header and navigation  | `layout`           | Style                        | Side menu kept, in groups; folds to icons. Campus switcher: Feature (Campus) |
+| Dashboard & live queue | `queue`            | Style, Feature               | Lanes become a table. Absent, buses, schedule and bus alerts need features   |
+| Attendance             | none               | Feature                      | Everything                                                                   |
+| Dismissal schedule     | part of `settings` | Feature                      | Exit time per grade, changes for one day, holidays, notifying parents        |
+| Transport              | none               | Feature                      | Everything                                                                   |
+| Students               | `students`         | Style, Data                  | Side editor. Way home, announcement names, campus: no API                    |
+| Guardians              | `guardians`        | Style                        | Side panel with history                                                      |
+| Settings               | `settings`         | Style, Data                  | Audio, languages, way-home cut-off, notification switches                    |
+| Displays & pairing     | `displays`         | Style, Data, Decision 6      | Gate, voice check, test announcement                                         |
+| Homework (web)         | none               | Feature                      | Everything                                                                   |
+| Sections               | none               | Feature (Campus), Decision 1 | Everything                                                                   |
+| Staff & bus attendants | `staff`            | Style, Data, Decision 4      | Mobile number, several roles, campus, bus                                    |
 
 ### TV and owner panel
 

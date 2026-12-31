@@ -903,6 +903,8 @@ export const ar: Catalog = {
     shell: {
       openNav: 'فتح القائمة',
       closeNav: 'إغلاق القائمة',
+      collapse: 'طي الشريط الجانبي',
+      expand: 'توسيع الشريط الجانبي',
       navigation: 'التنقل',
       main: 'المحتوى الرئيسي',
       account: 'الحساب',
@@ -975,6 +977,12 @@ export const ar: Catalog = {
       audit: 'سجل التدقيق',
       subscription: 'الاشتراك',
     },
+    navGroup: {
+      daily: 'اليوم الدراسي',
+      people: 'الأشخاص',
+      records: 'السجلات',
+      school: 'المدرسة',
+    },
     shell: {
       notFound: 'المدرسة غير موجودة',
       notFoundText: 'ليس لديك صلاحية على هذه المدرسة، أو أنها غير موجودة.',
@@ -989,7 +997,7 @@ export const ar: Catalog = {
       offboarding: 'إنهاء الخدمة',
       exportOnly: 'تصدير البيانات هو المتاح فقط.',
       support: 'دعم HomeBell',
-      switch: 'تبديل',
+      switch: 'تبديل المدرسة',
       trial: 'فترة تجريبية',
       viewSubscription: 'عرض الاشتراك',
       trialText:

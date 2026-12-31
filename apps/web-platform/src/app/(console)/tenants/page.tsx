@@ -127,6 +127,7 @@ export default function TenantsPage() {
             header: 'Guardians',
             cell: (t) => <span className="tabular-nums">{t.activeGuardianCount}</span>,
             hideOnMobile: true,
+            className: 'max-lg:hidden!',
           },
           {
             key: 'flags',
@@ -139,6 +140,7 @@ export default function TenantsPage() {
             header: 'Last activity',
             cell: (t) => formatRelative(t.lastActivityAt),
             hideOnMobile: true,
+            className: 'max-lg:hidden!',
           },
         ]}
         footer={

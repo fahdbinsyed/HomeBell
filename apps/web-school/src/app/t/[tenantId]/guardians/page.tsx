@@ -164,7 +164,9 @@ export default function GuardiansPage() {
                 className: 'min-w-36',
                 cell: (g) => (
                   <>
-                    <bdi className="block font-bold">{g.fullName}</bdi>
+                    <span className="block font-bold">
+                      <bdi>{g.fullName}</bdi>
+                    </span>
                     <span className="block text-xs text-text-muted" dir="ltr">
                       {g.maskedPhone}
                     </span>

@@ -12,6 +12,7 @@ import {
   StatCard,
   cn,
   useToast,
+  stacked,
 } from '@homebell/ui-web';
 import { formatDate, formatTime, labels, minutesSince, t } from '@homebell/copy';
 import { messageFor, useApi, useLiveQueue } from '@homebell/web-core';
@@ -182,6 +183,7 @@ export default function LiveQueuePage() {
         <>
           {sentOutStep && (
             <Button
+              className="whitespace-nowrap"
               size="sm"
               loading={sendOut.isPending && sendOut.variables === i.id}
               onClick={() => sendOut.mutate(i.id)}
@@ -239,7 +241,8 @@ export default function LiveQueuePage() {
   const reminded = q.items.filter((i) => i.state === 'sent_out' && i.reminderSentAt);
   const selectable = dispatch && sentOutStep;
   const online = overview.data?.displays.online;
-  const th = 'whitespace-nowrap border-b border-border px-3 py-2.5 text-start font-bold';
+  const th =
+    'whitespace-nowrap [&:lang(ta)]:whitespace-normal border-b border-border px-3 py-2.5 text-start font-bold';
 
   return (
     <div className="flex flex-col gap-5">
@@ -290,13 +293,13 @@ export default function LiveQueuePage() {
       <div className="flex flex-wrap items-start gap-5">
         <section
           aria-labelledby="queue-title"
-          className="flex min-w-0 flex-[999_1_560px] flex-col gap-3 rounded-xl border border-border bg-surface p-4"
+          className="flex min-w-0 flex-[999_1_min-content] flex-col gap-3 rounded-xl border border-border bg-surface p-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 id="queue-title" className="text-lg font-extrabold">
               {t('school.queue.livePickupQueue')}
             </h2>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
               {selectable && selectedRequested.length > 0 && (
                 <Button
                   size="sm"
@@ -346,7 +349,7 @@ export default function LiveQueuePage() {
                 </span>
               </label>
               <select
-                className={cn(control, 'px-3 font-bold')}
+                className={cn(control, 'max-w-full px-3 font-bold')}
                 aria-label={t('school.queue.filterByClass')}
                 value={classId}
                 onChange={(e) => setClassId(e.target.value)}
@@ -359,7 +362,7 @@ export default function LiveQueuePage() {
                 ))}
               </select>
               <select
-                className={cn(control, 'px-3 font-bold')}
+                className={cn(control, 'max-w-full px-3 font-bold')}
                 aria-label={t('school.queue.filterByStatus')}
                 value={status}
                 onChange={(e) => setStatus(e.target.value as StatusFilter)}
@@ -385,52 +388,58 @@ export default function LiveQueuePage() {
             )
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-start text-sm">
+              <table role="table" className={cn('w-full text-start text-sm', stacked.table)}>
                 <caption className="sr-only">{t('school.queue.pickupRequestsForToday')}</caption>
-                <thead className="text-xs text-text-muted">
-                  <tr>
+                <thead role="rowgroup" className={cn('text-xs text-text-muted', stacked.head)}>
+                  <tr role="row">
                     {selectable && (
-                      <th scope="col" className={cn(th, 'w-8')}>
+                      <th role="columnheader" scope="col" className={cn(th, 'w-8')}>
                         <span className="sr-only">{t('school.queue.select')}</span>
                       </th>
                     )}
-                    <th scope="col" className={th}>
+                    <th role="columnheader" scope="col" className={th}>
                       {t('school.queue.student')}
                     </th>
-                    <th scope="col" className={th}>
+                    <th role="columnheader" scope="col" className={cn(th, 'max-xl:hidden')}>
                       {t('school.queue.class')}
                     </th>
-                    <th scope="col" className={th}>
+                    <th role="columnheader" scope="col" className={th}>
                       {t('school.queue.pickedUpBy')}
                     </th>
-                    <th scope="col" className={th}>
+                    <th
+                      role="columnheader"
+                      scope="col"
+                      className={cn(th, 'md:max-lg:[&:lang(ta)]:hidden')}
+                    >
                       {t('school.queue.requested')}
                     </th>
-                    <th scope="col" className={th}>
+                    <th role="columnheader" scope="col" className={th}>
                       {t('school.queue.waiting')}
                     </th>
-                    <th scope="col" className={th}>
+                    <th role="columnheader" scope="col" className={th}>
                       {t('school.queue.status')}
                     </th>
-                    <th scope="col" className={th}>
+                    <th role="columnheader" scope="col" className={th}>
                       {t('school.queue.action')}
                     </th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup" className={stacked.body}>
                   {rows.map((i) => {
                     const late = isOverdue(i);
                     const open = i.state === 'requested' || i.state === 'exception';
                     return (
                       <tr
+                        role="row"
                         key={i.id}
                         className={cn(
                           'border-b border-line',
+                          stacked.row,
                           (late || i.state === 'exception') && 'bg-danger-bg/25',
                         )}
                       >
                         {selectable && (
-                          <td className="p-3">
+                          <td role="cell" className="p-3 max-md:absolute max-md:end-0 max-md:top-0">
                             {i.state === 'requested' && (
                               <input
                                 type="checkbox"
@@ -442,7 +451,7 @@ export default function LiveQueuePage() {
                             )}
                           </td>
                         )}
-                        <td className="p-3">
+                        <td role="cell" className={cn('p-3', stacked.title)}>
                           <button
                             type="button"
                             onClick={() => setOpenId(i.id)}
@@ -450,33 +459,75 @@ export default function LiveQueuePage() {
                           >
                             <bdi>{nameOf(i)}</bdi>
                           </button>
+                          {/* Smaller screens have no class column. */}
+                          <span className="block text-xs text-text-muted xl:hidden">
+                            <bdi>{classOf(i)}</bdi>
+                          </span>
                           {i.note && (
-                            <bdi className="block text-xs font-semibold text-warning-fg">
-                              {i.note}
-                            </bdi>
+                            <span className="block text-xs font-semibold text-warning-fg">
+                              <bdi>{i.note}</bdi>
+                            </span>
                           )}
                         </td>
-                        <td className="whitespace-nowrap p-3">
+                        <td role="cell" className="whitespace-nowrap p-3 max-xl:hidden">
                           <bdi>{classOf(i)}</bdi>
                         </td>
-                        <td className="p-3">
-                          <bdi className="block">{i.guardian.fullName}</bdi>
-                          <span className="block text-xs font-medium text-text-muted">
-                            {labels.relationship[i.guardian.relationship]}
-                            {i.guardian.kind === 'additional' ? t('school.queue.additional') : ''}
-                          </span>
+                        <td
+                          role="cell"
+                          data-label={t('school.queue.pickedUpBy')}
+                          className={cn('p-3', stacked.cell)}
+                        >
+                          <div className={stacked.value}>
+                            <span className="block">
+                              <bdi>{i.guardian.fullName}</bdi>
+                            </span>
+                            <span className="block text-xs font-medium text-text-muted">
+                              {labels.relationship[i.guardian.relationship]}
+                              {i.guardian.kind === 'additional' ? t('school.queue.additional') : ''}
+                            </span>
+                          </div>
                         </td>
-                        <td className="whitespace-nowrap p-3">{formatTime(i.requestedAt)}</td>
-                        <td className="whitespace-nowrap p-3">
+                        {/* Tamil on a tablet: the waiting time says enough. */}
+                        <td
+                          role="cell"
+                          data-label={t('school.queue.requested')}
+                          className={cn(
+                            'whitespace-nowrap p-3',
+                            stacked.cell,
+                            'md:max-lg:[&:lang(ta)]:hidden',
+                          )}
+                        >
+                          {formatTime(i.requestedAt)}
+                        </td>
+                        <td
+                          role="cell"
+                          data-label={t('school.queue.waiting')}
+                          className={cn('whitespace-nowrap p-3', stacked.cell)}
+                        >
                           {open
                             ? t('school.queue.minutes', {
                                 minutes: minutesSince(i.requestedAt, now),
                               })
                             : '—'}
                         </td>
-                        <td className="p-3">{statusBadge(i)}</td>
-                        <td className="p-3">
-                          <div className="flex gap-1">{actionsFor(i)}</div>
+                        {/* Long labels (Tamil) wrap here rather than push the buttons out of view. */}
+                        <td
+                          role="cell"
+                          data-label={t('school.queue.status')}
+                          className={cn(
+                            'min-w-28 p-3 lg:min-w-32 xl:min-w-40 [&>span]:whitespace-normal!',
+                            stacked.cell,
+                          )}
+                        >
+                          {statusBadge(i)}
+                        </td>
+                        <td
+                          role="cell"
+                          className="p-3 max-md:block max-md:px-0 max-md:pt-2 max-md:pb-0"
+                        >
+                          <div className="flex gap-1 [&:lang(ta)]:min-w-32 [&:lang(ta)]:flex-wrap">
+                            {actionsFor(i)}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -486,7 +537,7 @@ export default function LiveQueuePage() {
             </div>
           )}
         </section>
-        <aside aria-labelledby="alerts-title" className="flex flex-[1_1_300px] flex-col gap-3">
+        <aside aria-labelledby="alerts-title" className="flex flex-[1_1_250px] flex-col gap-3">
           <h2 id="alerts-title" className="text-lg font-extrabold">
             {t('school.queue.alerts')}
           </h2>

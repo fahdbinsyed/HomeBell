@@ -26,7 +26,7 @@ export function Badge({
   return (
     <span
       className={cx(
-        'inline-flex w-fit items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold leading-4',
+        'inline-flex w-fit items-center gap-1 whitespace-nowrap [&:lang(ta)]:whitespace-normal rounded-full px-2.5 py-1 text-xs font-bold leading-4',
         TONE_CLASS[tone],
         className,
       )}
